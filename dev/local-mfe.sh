@@ -7,7 +7,8 @@ set -euo pipefail
 PLUGIN=$(cd "$(dirname "$0")/.." && pwd)
 STACK=$(cd "${1:-$HOME/Projects/quantum-hub-curriculum}" && pwd)
 WORK=$PLUGIN/.dev/local-mfe
-API_URL=${QHUB_PREVIEW_API_URL:-/qhub-assistant/api/qhub-assistant/v1/chat}
+# The browser calls the assistant directly; the default is the mock from dev/server.py.
+ASSISTANT_URL=${QHUB_ASSISTANT_URL:-http://127.0.0.1:8765/api/}
 export TUTOR_PLUGINS_ROOT=$STACK/stack/tutor-plugins
 stack_tutor() { TUTOR_ROOT=$STACK/.tutor uv run --managed-python --locked --project "$STACK/stack" tutor "$@"; }
 build_tutor() { TUTOR_ROOT=$WORK/root "$WORK/venv/bin/tutor" "$@"; }
@@ -21,13 +22,12 @@ uv export -q --project "$STACK/stack" --locked --no-hashes --no-emit-project > "
 uv pip install -q -p "$WORK/venv/bin/python" -r "$WORK/requirements.txt"
 uv pip install -q -p "$WORK/venv/bin/python" --no-deps --reinstall "$WORK"/wheel/*.whl
 
-echo "2/5 render: stack config without the MFE override, plus the preview settings"
+echo "2/5 render: stack config without the MFE override, plus the assistant URL"
 rm -rf "$WORK/root"; mkdir -p "$WORK/root"
 grep -v '^MFE_DOCKER_IMAGE:' "$STACK/.tutor/config.yml" > "$WORK/root/config.yml"
 chmod 600 "$WORK/root/config.yml"
 build_tutor plugins enable qhub-assistant > /dev/null
-build_tutor config save --set QHUB_LEARNING_ASSISTANT_PREVIEW=true \
-  --set "QHUB_LEARNING_ASSISTANT_PREVIEW_API_URL=$API_URL" > /dev/null
+build_tutor config save --set "QHUB_ASSISTANT_URL=$ASSISTANT_URL" > /dev/null
 CONTEXT=$WORK/root/env/plugins/mfe/build/mfe
 # ponytail: the tag hashes the whole rendered build context, so equal inputs give the same tag.
 TAG=$(cd "$CONTEXT" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-12)

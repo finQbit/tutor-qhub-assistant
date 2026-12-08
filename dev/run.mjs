@@ -35,7 +35,6 @@ function startBackend() {
     stdio: 'inherit',
     env: {
       ...process.env,
-      PYTHONPATH: [path.join(root, 'src'), process.env.PYTHONPATH].filter(Boolean).join(path.delimiter),
       QHUB_ASSISTANT_DEV_PORT: String(port),
       QHUB_ASSISTANT_DEV_API_PORT: String(apiPort),
     },
@@ -76,7 +75,7 @@ async function restartBackend() {
     }
     startBackend();
     await waitForBackend();
-    console.log('Development adapter reloaded.');
+    console.log('Mock assistant reloaded.');
   } catch (error) {
     console.error(error.message);
     await stop(1);
@@ -101,14 +100,12 @@ process.once('SIGTERM', () => void stop());
 try {
   startBackend();
   await waitForBackend();
-  for (const directory of ['dev', 'src/tutor_qhub_assistant/lms']) {
-    watchers.push(watch(path.join(root, directory), { recursive: true }, (_event, filename) => {
-      if (filename?.endsWith('.py')) {
-        clearTimeout(reloadTimer);
-        reloadTimer = setTimeout(() => void restartBackend(), 200);
-      }
-    }));
-  }
+  watchers.push(watch(path.join(root, 'dev'), { recursive: true }, (_event, filename) => {
+    if (filename?.endsWith('.py')) {
+      clearTimeout(reloadTimer);
+      reloadTimer = setTimeout(() => void restartBackend(), 200);
+    }
+  }));
   await frontend.start();
   console.log(`Assistant preview: http://127.0.0.1:${port}`);
 } catch (error) {

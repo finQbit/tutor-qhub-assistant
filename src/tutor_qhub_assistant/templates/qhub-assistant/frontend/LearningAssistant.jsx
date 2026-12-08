@@ -1,44 +1,38 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { getAuthenticatedUser } from '@edx/frontend-platform/auth';
+import { useHref, useParams } from 'react-router-dom';
+import { fetchAuthenticatedUser, getAuthenticatedUser } from '@edx/frontend-platform/auth';
+import { useIntl } from '@edx/frontend-platform/i18n';
 import AssistantChat from './AssistantChat';
+import { messagesFor } from './chat-messages';
 import { readSession, saveSession } from './chat-session';
-import { sendChat } from './chat-transport';
+import { sendChat, startNewConversation } from './chat-transport';
 import './learning-assistant.css';
 
-async function sendPreviewMessage({ course_key, unit_key, message }) {
-  await new Promise(resolve => setTimeout(resolve, 650));
-  return {
-    answer: `To przykładowa odpowiedź mocka — model AI nie został wywołany.\n\nTwoje pytanie: ${message}\n\nKurs: ${course_key}\n\n${unit_key ? `Jednostka: ${unit_key}` : 'Obecnie nie przeglądasz żadnej konkretnej lekcji.'}`,
-    route: 'answer',
-    citations: [],
-  };
-}
+// An expired session token gets 401; frontend-platform refreshes the JWT cookie, then the panel retries once.
+const refresh = () => fetchAuthenticatedUser({ forceRefresh: true });
 
-// The local preview adapter holds the backend credential; the browser sends only learner context.
-
-/** Tutor's env.config patch binds the build-time adapter URL; empty keeps the browser mock. */
-export const withApiUrl = apiUrl => function QhubLearningAssistant() {
-  return <LearningAssistant apiUrl={apiUrl} />;
+/** Tutor's env.config patch binds the build-time QHUB_ASSISTANT_URL. */
+export const withApiUrl = assistantUrl => function QhubLearningAssistant() {
+  return <LearningAssistant assistantUrl={assistantUrl} />;
 };
 
-export default function LearningAssistant({ apiUrl = '' }) {
+export default function LearningAssistant({ assistantUrl }) {
   const username = getAuthenticatedUser()?.username;
   const storageKey = username
-    ? `qhub-assistant:v1:learning:${encodeURIComponent(username)}:${apiUrl || 'mock'}` : null;
-  return <LearningAssistantSession key={storageKey || 'memory'} apiUrl={apiUrl} storageKey={storageKey} />;
+    ? `qhub-assistant:v2:learning:${encodeURIComponent(username)}:${assistantUrl}` : null;
+  return <LearningAssistantSession key={storageKey || 'memory'} assistantUrl={assistantUrl} storageKey={storageKey} />;
 }
 
-function LearningAssistantSession({ apiUrl, storageKey }) {
+function LearningAssistantSession({ assistantUrl, storageKey }) {
   const openKey = storageKey ? `${storageKey}:open` : null;
-  const { courseId, sequenceId, unitId } = useParams();
+  const { courseId, unitId } = useParams();
+  const { locale } = useIntl();
+  const m = messagesFor(locale);
+  const courseUrl = useHref('/course');
   const [isOpen, setIsOpen] = useState(() => readSession(openKey) === true);
   const button = useRef(null);
   const close = useRef(null);
   const panelId = React.useId();
-  // ponytail: the preview has no LMS to map vertical→sequential, so the adapter gets the sequence key.
-  const lessonKey = apiUrl ? sequenceId : unitId;
-  const send = apiUrl ? (request, options) => sendChat(apiUrl, request, options) : sendPreviewMessage;
 
   useEffect(() => {
     saveSession(openKey, isOpen);
@@ -60,13 +54,22 @@ function LearningAssistantSession({ apiUrl, storageKey }) {
   if (!courseId) return null;
   return (
     <>
-      <button ref={button} type="button" className="btn btn-outline-primary btn-sm mx-2" aria-expanded={isOpen} aria-controls={panelId} onClick={() => setIsOpen(open => !open)}>Asystent</button>
-      <aside id={panelId} className="qhub-learning-assistant" aria-label="Panel asystenta kursu" hidden={!isOpen} lang="pl">
+      <button ref={button} type="button" className="btn btn-outline-primary btn-sm mx-2" aria-expanded={isOpen} aria-controls={panelId} onClick={() => setIsOpen(open => !open)}>{m.open}</button>
+      <aside id={panelId} className="qhub-learning-assistant" aria-label={m.panel} hidden={!isOpen} lang={m.lang}>
         <div className="qhub-learning-assistant__bar">
-          <span>{apiUrl ? 'Tryb testowy · lokalny asystent' : 'Tryb testowy · odpowiedzi przykładowe'}</span>
-          <button ref={close} type="button" aria-label="Zamknij asystenta" onClick={() => { setIsOpen(false); button.current?.focus(); }}>Zamknij</button>
+          <button ref={close} type="button" aria-label={m.closeLabel} onClick={() => { setIsOpen(false); button.current?.focus(); }}>{m.close}</button>
         </div>
-        <AssistantChat storageKey={storageKey} courseKey={courseId} unitKey={lessonKey || null} courseTitle={courseId} unitTitle={lessonKey ? 'Bieżąca lekcja' : null} sendMessage={send} />
+        <AssistantChat
+          storageKey={storageKey}
+          locale={locale}
+          courseKey={courseId}
+          unitKey={unitId || null}
+          courseTitle={courseId}
+          unitTitle={unitId ? m.currentLesson : null}
+          courseUrl={courseUrl}
+          sendMessage={(request, options) => sendChat(assistantUrl, request, { ...options, refresh })}
+          startNewConversation={course => startNewConversation(assistantUrl, course, { refresh })}
+        />
       </aside>
     </>
   );

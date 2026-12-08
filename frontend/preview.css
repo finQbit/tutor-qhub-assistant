@@ -7,8 +7,6 @@ button, select, textarea { font: inherit; }
 .preview-brand > span { display: grid; place-items: center; background: #194f40; color: #fff; width: 35px; height: 35px; border-radius: 11px; font-family: Georgia, serif; font-size: 25px; }
 .preview-mode { display: flex; align-items: center; gap: 8px; border: 1px solid #e4dcc0; background: #fcf8ec; color: #726031; padding: 7px 12px; border-radius: 20px; font-size: 12px; font-weight: 650; }
 .preview-mode > span { width: 6px; height: 6px; border-radius: 50%; background: #a2873a; }
-.preview-mode--live { background: #eaf5ee; border-color: #b7d7c4; color: #235a3d; }
-.preview-mode--live > span { background: #388652; }
 .preview-layout { max-width: 1300px; margin: 0 auto; padding: 44px 30px 28px; display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 52px; }
 .preview-sidebar { padding-top: 8px; }
 .preview-eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: 1.8px; color: #74837b; font-weight: 700; margin: 0 0 16px; }

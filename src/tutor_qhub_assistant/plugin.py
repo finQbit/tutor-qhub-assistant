@@ -6,14 +6,10 @@ from importlib.resources import files
 from tutor.hooks import Filters  # type: ignore[attr-defined]
 from tutormfe.hooks import PLUGIN_SLOTS
 
-Filters.CONFIG_DEFAULTS.add_items(
-    [
-        ("QHUB_LEARNING_ASSISTANT_DIAGNOSTIC", False),
-        ("QHUB_LEARNING_ASSISTANT_PREVIEW", False),
-        # Empty keeps the browser mock; otherwise a same-origin URL of the local preview adapter.
-        ("QHUB_LEARNING_ASSISTANT_PREVIEW_API_URL", ""),
-    ]
-)
+# QHUB_ASSISTANT_URL has no default. Tutor renders with StrictUndefined, so `tutor config save`
+# without it fails with "Missing configuration value: 'QHUB_ASSISTANT_URL' is undefined".
+# `|string` comes first: `tojson` alone raises a TypeError, which Tutor does not name.
+Filters.CONFIG_DEFAULTS.add_item(("QHUB_LEARNING_ASSISTANT_DIAGNOSTIC", False))
 Filters.ENV_TEMPLATE_ROOTS.add_item(str(files("tutor_qhub_assistant").joinpath("templates")))
 Filters.ENV_TEMPLATE_TARGETS.add_item(("qhub-assistant", "plugins/mfe/build/mfe"))
 
@@ -29,27 +25,21 @@ Filters.ENV_PATCHES.add_items(
         (
             "mfe-env-config-runtime-definitions-learning",
             """
-{% if QHUB_LEARNING_ASSISTANT_PREVIEW %}
 const { withApiUrl: qhubWithApiUrl } = await import('./qhub-assistant/frontend/LearningAssistant.jsx');
-const QhubLearningAssistant = qhubWithApiUrl({{ QHUB_LEARNING_ASSISTANT_PREVIEW_API_URL|tojson }});
-{% else %}
-const QhubLearningAssistant = () => null;
-{% endif %}
+const QhubLearningAssistant = qhubWithApiUrl({{ QHUB_ASSISTANT_URL|string|tojson }});
 """,
         ),
         (
             "mfe-dockerfile-post-npm-install-learning",
             """
-{% if QHUB_LEARNING_ASSISTANT_PREVIEW %}
 COPY qhub-assistant/frontend/package.json /tmp/qhub-assistant-ui.json
 RUN node -e "const fs = require('fs'); const pkg = require('./package.json'); pkg.overrides = {...pkg.overrides, ...require('/tmp/qhub-assistant-ui.json').overrides}; fs.writeFileSync('package.json', JSON.stringify(pkg))"
 RUN --mount=type=cache,target=/root/.npm,sharing=shared npm install --no-save --no-audit --no-fund --registry=$NPM_REGISTRY $(node -p "Object.entries(require('/tmp/qhub-assistant-ui.json').dependencies).map(([name, version]) => name + '@' + version).join(' ')")
-{% endif %}
 """,
         ),
         (
             "mfe-dockerfile-pre-npm-build",
-            "{% if QHUB_LEARNING_ASSISTANT_PREVIEW %}COPY qhub-assistant /openedx/app/qhub-assistant{% endif %}",
+            "COPY qhub-assistant /openedx/app/qhub-assistant",
         ),
     ]
 )
@@ -60,7 +50,7 @@ PLUGIN_SLOTS.add_item(
         """{
       op: PLUGIN_OPERATIONS.Insert,
       widget: {
-        id: 'qhub_learning_assistant_preview',
+        id: 'qhub_learning_assistant',
         type: DIRECT_PLUGIN,
         RenderWidget: QhubLearningAssistant,
       },

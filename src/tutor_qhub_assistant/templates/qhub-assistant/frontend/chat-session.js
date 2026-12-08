@@ -24,13 +24,10 @@ function isSavedTurn(turn, courseKey) {
     || typeof turn.question !== 'string' || !isRecord(turn.request)
     || (turn.unitTitle != null && typeof turn.unitTitle !== 'string')) return false;
   const request = turn.request;
-  if (request.course_key !== courseKey || request.message !== turn.question
-    || !(request.unit_key === null || typeof request.unit_key === 'string')) return false;
+  if (request.course_id !== courseKey || request.message !== turn.question
+    || !(request.unit_id === null || typeof request.unit_id === 'string')) return false;
   if (turn.pending || turn.error) return true;
-  return typeof turn.answer === 'string' && Array.isArray(turn.citations)
-    && turn.citations.every(source => isRecord(source)
-      && typeof source.course_id === 'string' && typeof source.unit_id === 'string'
-      && (source.unit_title == null || typeof source.unit_title === 'string'));
+  return typeof turn.answer === 'string' && Array.isArray(turn.sources) && turn.sources.every(isRecord);
 }
 
 /** An interrupted browser request cannot resume; keep it available for explicit retry. */
@@ -48,4 +45,15 @@ export function restoreThreads(value) {
       ...(turn.pending ? { interrupted: true } : {}),
     })),
   }]));
+}
+
+export const MAX_MESSAGE_LENGTH = 500;
+
+/** Code points, as the assistant counts them (Python `len`), not UTF-16 units. */
+export const messageLength = text => [...text.trim()].length;
+
+/** The server's conversation changes first; this course's cached turns go only after it confirmed. */
+export async function startNewThread(courseKey, startNew, setThreads) {
+  await startNew(courseKey);
+  setThreads(threads => ({ ...threads, [courseKey]: { draft: threads[courseKey]?.draft || '', turns: [] } }));
 }
