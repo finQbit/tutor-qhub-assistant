@@ -33,6 +33,10 @@ def main() -> None:
             tutor("config", "save")
             return (root / "env/plugins/mfe/build/mfe/env.config.jsx").read_text()
 
+        def lms_settings() -> list[str]:
+            settings = root / "env/apps/openedx/settings/lms"
+            return [(settings / name).read_text() for name in ("production.py", "development.py")]
+
         missing = run_tutor("config", "save")
         assert missing.returncode and "QHUB_ASSISTANT_URL" in missing.stdout + missing.stderr
 
@@ -40,7 +44,11 @@ def main() -> None:
         tutor("config", "save", "--set", f"QHUB_ASSISTANT_URL={url}")
         panel = render()
         assert panel.count("await import('./qhub-assistant/frontend/LearningAssistant.jsx')") == 1
-        assert f'qhubWithApiUrl("{url}")' in panel
+        assert url not in panel
+        setting = f'MFE_CONFIG["QHUB_ASSISTANT_URL"] = "{url}"'
+        for lms in lms_settings():
+            assert lms.count(setting) == 1
+            assert lms.index("MFE_CONFIG = {") < lms.index(setting)
         assert "id: 'qhub_learning_assistant'" in panel
         assert "function QhubLearningAssistantDiagnostic()" not in panel
         assert "const QhubLearningAssistantDiagnostic = () => null;" in panel
@@ -91,7 +99,11 @@ def main() -> None:
         assert "QhubLearningAssistantDiagnostic" not in removed
         assert "qhub_learning_assistant" not in removed
         assert install_manifest not in (build / "Dockerfile").read_text()
-    print("PASS: required URL, panel, diagnostic toggle, packaged frontend, plugin removed")
+        assert not any("QHUB_ASSISTANT_URL" in lms for lms in lms_settings())
+    print(
+        "PASS: required URL in LMS settings, not in the bundle; panel, diagnostic toggle, "
+        "packaged frontend, plugin removed"
+    )
 
 
 if __name__ == "__main__":

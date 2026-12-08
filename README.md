@@ -2,8 +2,9 @@
 
 A Learning MFE extension for Open edX Verawood: the Quantum Hub assistant
 panel in the Learning header. The panel calls the assistant directly from the
-browser; the plugin adds no code to the LMS. An optional diagnostic panel shows
-the route parameters the header slot receives.
+browser; the plugin adds only the assistant's URL to the LMS settings, no LMS
+code. An optional diagnostic panel shows the route parameters the header slot
+receives.
 
 Tested with Tutor 22.0.4 and tutor-mfe 22.1.2, it is compatible with the
 current Open edX release train. It is not compatible with earlier releases.
@@ -121,18 +122,33 @@ the panel can read `401` and `403`.
 Use the resulting MFE image through your environment's existing deployment
 process. Enabling this plugin does not deploy an environment.
 
-The URL and `QHUB_LEARNING_ASSISTANT_DIAGNOSTIC` (default `false`) are
-**build-time** settings. Changing them does not change an existing bundle or a
-page already loaded in a browser. To remove the panel, disable the plugin and
-rebuild, or restore the previous MFE image and reload.
+The URL is a **runtime** setting of the LMS, so one MFE image serves every
+environment. The plugin adds it to the LMS's `MFE_CONFIG`, which the LMS serves
+at `/api/mfe_config/v1`; Learning merges it into frontend-platform's
+`getConfig()` at startup and the panel reads it when it renders. The panel
+renders nothing when the value is missing or empty, for example when the LMS
+lacks the plugin or the config request fails. The environment that runs the LMS
+must enable the plugin and set the URL. To change it, run `tutor config save`
+with the new URL and restart the LMS; no MFE rebuild is needed. Browsers may
+keep the previous value for up to 5 minutes: frontend-platform caches the
+response. A `MFE_CONFIG` in an LMS site configuration replaces the settings'
+`MFE_CONFIG` and must then carry `QHUB_ASSISTANT_URL` itself.
+
+`QHUB_LEARNING_ASSISTANT_DIAGNOSTIC` (default `false`) is a **build-time**
+setting: changing it does not change an existing bundle or a page already
+loaded in a browser. To remove the panel, disable the plugin and rebuild, or
+restore the previous MFE image and reload.
 
 ## Try it in a local Open edX stack
 
 `make local-mfe` rebuilds Learning of an existing local Tutor stack with this
 checkout and swaps the stack's MFE image (`STACK=` selects the stack, default
-`~/Projects/quantum-hub-curriculum`). The panel calls `QHUB_ASSISTANT_URL`,
-by default the mock at `http://127.0.0.1:8765/api/`. Run the mock with the
-stack's Learning origin, which it then allows with credentials:
+`~/Projects/quantum-hub-curriculum`). It also enables the plugin in the stack,
+sets `QHUB_ASSISTANT_URL` there and restarts the stack's LMS, which serves the
+URL; it uses the stack's Tutor pins plus this checkout's wheel. The panel calls
+`QHUB_ASSISTANT_URL`, by default the mock at `http://127.0.0.1:8765/api/`. Run
+the mock with the stack's Learning origin, which it then allows with
+credentials:
 
 ```bash
 QHUB_ASSISTANT_PREVIEW_ORIGIN=http://apps.local.openedx.io python3 dev/server.py
@@ -146,11 +162,13 @@ The script prints the rollback command.
 
 The plugin contributes to
 `org.openedx.frontend.layout.learning_header_actions.v1` through tutor-mfe's
-`PLUGIN_SLOTS` hook and preserves the header's default content. The panel uses
-the React, React Router, frontend-platform and react-intl versions already
-installed by Learning. The plugin installs its Markdown and math dependencies
-only in the Learning build. Both builds read versions from the frontend
-`package.json`.
+`PLUGIN_SLOTS` hook and preserves the header's default content. It sets
+`MFE_CONFIG["QHUB_ASSISTANT_URL"]` through tutor-mfe's
+`mfe-lms-production-settings` and `mfe-lms-development-settings` patches. The
+panel uses the React, React Router, frontend-platform and react-intl versions
+already installed by Learning. The plugin installs its Markdown and math
+dependencies only in the Learning build. Both builds read versions from the
+frontend `package.json`.
 
 The diagnostic panel (`QHUB_LEARNING_ASSISTANT_DIAGNOSTIC=true`) shows
 `pathname`, `courseId`, `sequenceId` and `unitId` from `useLocation()` and
@@ -167,11 +185,13 @@ npm run build
 ```
 
 `npm test` covers stream parsing, the 401 refresh and single retry, the
-500-character limit, the language choice, source links, conversation recovery
-and the new-conversation rule. The Python tests exercise the mock's real HTTP
-handler without a listening socket. The render scenario uses real Tutor in an
-isolated temporary directory: the missing URL, the panel, the diagnostic toggle,
-the packaged frontend and the removed plugin. It does not start an LMS or
+500-character limit, the language choice, source links, conversation recovery,
+the new-conversation rule, and the panel's runtime URL: it renders nothing
+without the value and posts to it when present. The Python tests exercise the
+mock's real HTTP handler without a listening socket. The render scenario uses
+real Tutor in an isolated temporary directory: the missing URL, the URL in the
+LMS settings and not in the bundle, the panel, the diagnostic toggle, the
+packaged frontend and the removed plugin. It does not start an LMS or
 replace a browser test.
 
 ## Release and source availability
