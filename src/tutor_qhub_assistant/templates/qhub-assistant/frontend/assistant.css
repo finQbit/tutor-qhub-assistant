@@ -1,0 +1,137 @@
+/* Shared by the conversation and the Learning shell. Paragon updates these
+   tokens when the host changes its theme; the preview uses the fallback colors. */
+.qhub-chat, .qhub-learning-assistant {
+  --qhub-ink: var(--pgn-color-body-base, #172f39);
+  --qhub-muted: var(--pgn-color-text-muted, #60737b);
+  --qhub-accent: var(--pgn-color-link-base, #14665e);
+  --qhub-bg: var(--pgn-color-body-bg, #fff);
+  --qhub-surface: var(--pgn-color-card-bg-base, #fbfcfb);
+  --qhub-subtle: var(--pgn-color-card-bg-muted, #f0f5f3);
+  --qhub-divider: var(--pgn-color-card-divider-bg, #e6eceb);
+  --qhub-border: var(--pgn-color-form-input-border, #cddbd6);
+  --qhub-input-bg: var(--pgn-color-form-input-bg-base, #fff);
+  --qhub-input-ink: var(--pgn-color-form-input-base, #172f39);
+  --qhub-placeholder: var(--pgn-color-form-input-placeholder, #60737b);
+  --qhub-action-bg: var(--pgn-color-btn-bg-primary, #14665e);
+  --qhub-action-ink: var(--pgn-color-btn-text-primary, #fff);
+  --qhub-action-hover: var(--pgn-color-btn-hover-bg-primary, #0c4e47);
+  --qhub-focus: var(--pgn-color-form-input-focus-border, #14665e);
+  --qhub-info-bg: var(--pgn-color-alert-bg-warning, #fcf8ec);
+  --qhub-info-ink: var(--pgn-color-alert-content, #726031);
+  --qhub-error-bg: var(--pgn-color-alert-bg-danger, #fff6f1);
+  --qhub-error-ink: var(--pgn-color-alert-content, #8a4224);
+  color-scheme: light;
+}
+/* Older Indigo themes leave some light surface tokens unchanged in dark mode.
+   Use their dark semantic colors, with fallbacks for hosts without those tokens. */
+:root:is([data-paragon-theme-variant="dark"], [data-theme-variant="dark"]) :is(.qhub-chat, .qhub-learning-assistant) {
+  --qhub-ink: var(--pgn-color-body-base, #edf4f1);
+  --qhub-bg: var(--pgn-color-body-bg, #182024);
+  --qhub-muted: var(--pgn-color-text-primary, #c0ceca);
+  --qhub-accent: var(--pgn-color-primary-base, #8edccc);
+  --qhub-surface: var(--pgn-color-primary-light, #242c31);
+  --qhub-subtle: var(--pgn-color-bg-light-overlay, #30393e);
+  --qhub-divider: var(--pgn-color-primary-border, #52616a);
+  --qhub-input-bg: var(--pgn-color-form-input-bg-base, #182024);
+  --qhub-input-ink: var(--qhub-ink);
+  --qhub-placeholder: var(--qhub-muted);
+  --qhub-info-bg: var(--qhub-surface);
+  --qhub-info-ink: var(--qhub-ink);
+  --qhub-error-bg: var(--qhub-surface);
+  --qhub-error-ink: var(--pgn-color-danger-base, #ffb99b);
+  color-scheme: dark;
+}
+.qhub-chat {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 480px;
+  max-height: 900px;
+  color: var(--qhub-ink);
+  background: var(--qhub-bg);
+  font: 15px/1.6 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  isolation: isolate;
+}
+.qhub-chat *, .qhub-chat *::before, .qhub-chat *::after { box-sizing: border-box; }
+.qhub-chat button, .qhub-chat textarea { font: inherit; }
+.qhub-chat button { cursor: pointer; }
+.qhub-chat button:disabled { cursor: default; opacity: .4; }
+.qhub-chat :focus-visible { outline: 3px solid var(--qhub-focus); outline-offset: 3px; }
+.qhub-chat h2, .qhub-chat h3, .qhub-chat p { margin: 0; }
+/* Host heading rules set a color directly, so inheriting only at the root is insufficient. */
+.qhub-chat :is(h1, h2, h3, h4, h5, h6, strong, label) { color: inherit; }
+.qhub-chat__header { padding: 23px 24px 18px; border-bottom: 1px solid var(--qhub-divider); background: var(--qhub-surface); }
+.qhub-chat__identity { display: flex; gap: 12px; align-items: center; }
+.qhub-chat__mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--qhub-action-bg); color: var(--qhub-action-ink); font: 600 26px/1 Georgia, serif; }
+.qhub-chat__identity h2 { font-size: 17px; line-height: 1.4; font-weight: 650; letter-spacing: -.3px; }
+.qhub-chat__identity p { font-size: 12px; color: var(--qhub-muted); }
+.qhub-chat__context { margin-top: 21px; padding-left: 13px; border-left: 2px solid var(--qhub-divider); }
+.qhub-chat__context > span { display: block; font-size: 10px; letter-spacing: 1.5px; font-weight: 700; color: var(--qhub-accent); }
+.qhub-chat__context strong { display: block; font-size: 13px; font-weight: 600; }
+.qhub-chat__context p { font-size: 12px; color: var(--qhub-muted); }
+.qhub-chat__conversation { flex: 1; overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 24px; scrollbar-width: thin; }
+.qhub-chat__welcome { padding: 24px 3px 36px; }
+.qhub-chat__spark { display: inline-block; font-size: 25px; color: var(--qhub-accent); margin-bottom: 12px; }
+.qhub-chat__welcome h3 { font-size: 23px; line-height: 1.35; letter-spacing: -.6px; margin-bottom: 13px; font-weight: 600; }
+.qhub-chat__welcome > p { font-size: 14px; color: var(--qhub-muted); }
+.qhub-chat__welcome p.qhub-chat__welcome-context { margin-top: 20px; font-size: 12px; }
+.qhub-chat__welcome-context strong { color: var(--qhub-ink); font-weight: 500; }
+.qhub-chat__turn + .qhub-chat__turn { margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--qhub-divider); }
+.qhub-chat__message--user { background: var(--qhub-subtle); padding: 13px 15px; border-radius: 12px 12px 3px 12px; }
+.qhub-chat__message p { overflow-wrap: anywhere; white-space: pre-wrap; }
+.qhub-chat__message-label { display: flex; gap: 5px; align-items: center; color: var(--qhub-muted); font-weight: 650; font-size: 11px; margin-bottom: 7px; }
+.qhub-chat__message-label > span:not(.qhub-chat__mini-mark) { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: auto; max-width: 70%; }
+.qhub-chat__message--assistant { margin-top: 19px; }
+.qhub-chat__mini-mark { color: var(--qhub-accent); font-size: 16px; }
+.qhub-chat__message--assistant .qhub-chat__message-label { color: var(--qhub-accent); }
+.qhub-chat__answer { font-size: 14px; line-height: 1.8; overflow-wrap: anywhere; }
+.qhub-chat__answer p { white-space: normal; }
+.qhub-chat__answer > * + * { margin-top: 12px; }
+.qhub-chat__answer ul, .qhub-chat__answer ol { padding-left: 24px; margin-bottom: 0; }
+.qhub-chat__answer li + li { margin-top: 6px; }
+.qhub-chat__answer h1, .qhub-chat__answer h2, .qhub-chat__answer h3,
+.qhub-chat__answer h4, .qhub-chat__answer h5, .qhub-chat__answer h6 { font-size: 15px; line-height: 1.5; }
+.qhub-chat__answer a { color: var(--qhub-accent); text-decoration: underline; }
+.qhub-chat__answer pre { overflow-x: auto; padding: 10px; background: var(--qhub-subtle); border-radius: 6px; }
+.qhub-chat__answer code { font-size: .9em; white-space: pre-wrap; }
+.qhub-chat__answer pre code { white-space: pre; }
+.qhub-chat__answer blockquote { margin-left: 0; padding-left: 12px; border-left: 2px solid var(--qhub-divider); }
+.qhub-chat__answer .katex-display { max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: 3px 0; }
+.qhub-chat__answer .katex { font-size: 1.1em; overflow-wrap: normal; }
+.qhub-chat__answer .katex-error { white-space: pre-wrap; }
+.qhub-chat__sources { margin-top: 17px; }
+.qhub-chat__sources-label { color: var(--qhub-muted); font-weight: 600; font-size: 10px; text-transform: uppercase; letter-spacing: .8px; }
+.qhub-chat__sources ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
+.qhub-chat__sources li > * { display: block; padding: 8px 10px; background: var(--qhub-subtle); border: 1px solid var(--qhub-divider); border-radius: 6px; font-size: 12px; color: var(--qhub-accent); text-decoration: none; overflow-wrap: anywhere; }
+.qhub-chat__sources a:hover { border-color: var(--qhub-accent); text-decoration: underline; }
+.qhub-chat__sources-more summary { padding: 8px 0; color: var(--qhub-accent); font-size: 12px; font-weight: 600; cursor: pointer; }
+.qhub-chat__sources-more summary:hover { text-decoration: underline; }
+.qhub-chat__sources-less-label, .qhub-chat__sources-more[open] .qhub-chat__sources-more-label { display: none; }
+.qhub-chat__sources-more[open] .qhub-chat__sources-less-label { display: inline; }
+.qhub-chat__sources small { display: block; font-size: 10px; color: var(--qhub-muted); margin-top: 2px; }
+.qhub-chat__pending { display: flex; gap: 9px; align-items: center; font-size: 12px; color: var(--qhub-muted); }
+.qhub-chat__dots { display: inline-flex; gap: 3px; }
+.qhub-chat__dots i { width: 4px; height: 4px; border-radius: 50%; background: var(--qhub-accent); animation: qhub-pulse 1.3s infinite; }
+.qhub-chat__dots i:nth-child(2) { animation-delay: .2s; }
+.qhub-chat__dots i:nth-child(3) { animation-delay: .4s; }
+.qhub-chat__error { background: var(--qhub-error-bg); border-radius: 7px; padding: 12px; font-size: 12px; color: var(--qhub-error-ink); }
+.qhub-chat__error button { margin-top: 7px; padding: 0; color: var(--qhub-error-ink); background: transparent; border: none; text-decoration: underline; font-size: 12px; font-weight: 600; }
+.qhub-chat__composer { flex-shrink: 0; padding: 17px 24px 18px; border-top: 1px solid var(--qhub-divider); }
+.qhub-chat__composer-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 7px; }
+.qhub-chat__composer-heading label { font-size: 11px; font-weight: 600; }
+.qhub-chat__composer-heading .qhub-chat__clear { border: 0; padding: 0; background: transparent; color: var(--qhub-accent); font-size: 12px; text-decoration: underline; }
+.qhub-chat__input-wrap { position: relative; }
+.qhub-chat__input-wrap textarea { display: block; width: 100%; resize: vertical; min-height: 97px; max-height: 210px; padding: 12px 47px 12px 12px; color: var(--qhub-input-ink); background: var(--qhub-input-bg); border: 1px solid var(--qhub-border); border-radius: 9px; font-size: 13px; line-height: 1.6; }
+.qhub-chat__input-wrap textarea::placeholder { color: var(--qhub-placeholder); }
+.qhub-chat__send { display: grid; place-items: center; position: absolute; bottom: 10px; right: 10px; width: 31px; height: 31px; padding: 6px; border: none; border-radius: 8px; color: var(--qhub-action-ink); background: var(--qhub-action-bg); }
+.qhub-chat__send:hover:not(:disabled) { background: var(--qhub-action-hover); }
+.qhub-chat__send svg { width: 21px; height: 21px; }
+.qhub-chat p.qhub-chat__help { margin-top: 7px; font-size: 10px; color: var(--qhub-muted); }
+.qhub-chat p.qhub-chat__clear-help { margin-top: 7px; color: var(--qhub-muted); font-size: 10px; line-height: 1.5; }
+.qhub-chat p.qhub-chat__notice { margin-top: 13px; font-size: 10px; line-height: 1.5; color: var(--qhub-muted); }
+@keyframes qhub-pulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .qhub-chat__dots i { animation: none; } }
+@media (max-width: 420px) {
+  .qhub-chat__header, .qhub-chat__conversation, .qhub-chat__composer { padding-left: 18px; padding-right: 18px; }
+  .qhub-chat__welcome h3 { font-size: 21px; }
+}
