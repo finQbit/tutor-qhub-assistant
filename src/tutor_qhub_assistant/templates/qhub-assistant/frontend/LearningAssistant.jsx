@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useHref, useParams } from 'react-router-dom';
+import { getConfig } from '@edx/frontend-platform';
 import { fetchAuthenticatedUser, getAuthenticatedUser } from '@edx/frontend-platform/auth';
 import { useIntl } from '@edx/frontend-platform/i18n';
 import AssistantChat from './AssistantChat';
@@ -11,12 +12,14 @@ import './learning-assistant.css';
 // An expired session token gets 401; frontend-platform refreshes the JWT cookie, then the panel retries once.
 const refresh = () => fetchAuthenticatedUser({ forceRefresh: true });
 
-/** Tutor's env.config patch binds the build-time QHUB_ASSISTANT_URL. */
-export const withApiUrl = assistantUrl => function QhubLearningAssistant() {
-  return <LearningAssistant assistantUrl={assistantUrl} />;
-};
-
-export default function LearningAssistant({ assistantUrl }) {
+/**
+ * QHUB_ASSISTANT_URL comes from the LMS's MFE_CONFIG, which frontend-platform merges into getConfig()
+ * after env.config loads and before APP_READY; so it is read at render, not at module load. Without
+ * it (unset, or the config API failed), the panel renders nothing.
+ */
+export default function LearningAssistant() {
+  const assistantUrl = getConfig().QHUB_ASSISTANT_URL;
+  if (!assistantUrl) return null;
   const username = getAuthenticatedUser()?.username;
   const storageKey = username
     ? `qhub-assistant:v2:learning:${encodeURIComponent(username)}:${assistantUrl}` : null;
