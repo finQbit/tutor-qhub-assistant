@@ -1628,7 +1628,7 @@ sdist = { url = "https://files.pythonhosted.org/packages/32/be/d6d7717d72c151a15
 
 [[package]]
 name = "tutor-qhub-assistant"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "tutor" },
