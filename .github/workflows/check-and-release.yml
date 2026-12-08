@@ -66,9 +66,34 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  frontend:
+    name: Conversation preview
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install preview dependencies
+        run: npm ci
+
+      - name: Test conversation state and streaming
+        run: npm test
+
+      - name: Build conversation preview
+        run: npm run build
+
   release:
     name: Publish versioned release
-    needs: check
+    needs: [check, frontend]
     if: >-
       github.event_name != 'pull_request' &&
       (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))

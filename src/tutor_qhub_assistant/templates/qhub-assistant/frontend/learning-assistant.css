@@ -1,0 +1,8 @@
+.qhub-learning-assistant { position: fixed; top: 90px; right: 16px; bottom: 16px; width: min(460px, calc(100vw - 32px)); z-index: 1040; display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--qhub-divider); border-radius: 12px; box-shadow: 0 12px 48px #173a302b; overflow: hidden; background: var(--qhub-bg); }
+.qhub-learning-assistant[hidden] { display: none; }
+.qhub-learning-assistant .qhub-chat { flex: 1; min-height: 0; max-height: none; }
+.qhub-learning-assistant .qhub-chat__context strong { overflow-wrap: anywhere; }
+.qhub-learning-assistant__bar { display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding: 10px 14px; background: var(--qhub-info-bg); color: var(--qhub-info-ink); font: 12px/1.5 system-ui, sans-serif; }
+.qhub-learning-assistant__bar button { padding: 4px 8px; border: 1px solid var(--qhub-border); border-radius: 5px; background: var(--qhub-bg); color: var(--qhub-ink); font: inherit; cursor: pointer; }
+.qhub-learning-assistant__bar button:focus-visible { outline: 3px solid var(--qhub-focus); outline-offset: 2px; }
+@media (max-width: 520px) { .qhub-learning-assistant { top: 72px; right: 8px; bottom: 8px; width: calc(100vw - 16px); } }

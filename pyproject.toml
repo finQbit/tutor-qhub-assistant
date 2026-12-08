@@ -23,7 +23,7 @@ qhub-assistant = "tutor_qhub_assistant.plugin"
 where = ["src"]
 
 [tool.setuptools.package-data]
-tutor_qhub_assistant = ["patches/*.jsx"]
+tutor_qhub_assistant = ["patches/*.jsx", "templates/qhub-assistant/frontend/*.jsx", "templates/qhub-assistant/frontend/*.js", "templates/qhub-assistant/frontend/*.css", "templates/qhub-assistant/frontend/package.json"]
 
 [dependency-groups]
 dev = ["tutor==22.0.4", "tutor-mfe==22.1.2", "ruff==0.17.3", "mypy==2.4.1"]
@@ -37,7 +37,7 @@ select = ["E4", "E7", "E9", "F", "I"]
 
 [tool.mypy]
 strict = true
-files = ["src", "tests"]
+files = ["src", "tests", "dev/server.py"]
 
 [[tool.mypy.overrides]]
 module = ["tutor.*", "tutormfe.*"]

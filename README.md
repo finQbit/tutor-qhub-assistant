@@ -1,11 +1,101 @@
 # Quantum Hub assistant Tutor plugin
 
-A small, optional Learning MFE extension for Open edX Verawood. The current
-release contains the diagnostic panel used to check the integration point.
-It does not call an AI backend.
+A Learning MFE extension for Open edX Verawood: the Quantum Hub assistant
+panel in the Learning header. The panel calls the assistant directly from the
+browser; the plugin adds no code to the LMS. An optional diagnostic panel shows
+the route parameters the header slot receives.
 
 Tested with Tutor 22.0.4 and tutor-mfe 22.1.2, it is compatible with the
 current Open edX release train. It is not compatible with earlier releases.
+
+## The panel
+
+**Asystent** / **Assistant** in the Learning header opens the panel beside the
+lesson. The panel:
+
+- posts each question to `<QHUB_ASSISTANT_URL>chat/stream` with
+  `Content-Type: application/json`, `credentials: 'include'` and the body
+  `{course_id, unit_id, message}`. `course_id` is the course key and `unit_id`
+  the usage key of the current unit (`unitId` from Learning's route), or
+  `null` outside a unit. The browser sends Learning's session cookies; the
+  assistant authenticates the learner with them;
+- on `401`, refreshes the session token with frontend-platform's
+  `fetchAuthenticatedUser({ forceRefresh: true })` and retries once. A `403`
+  shows an error without a retry;
+- shows text deltas as they arrive, then the `sources` as links: a unit opens in
+  Learning at `/course/<course key>/<usage key>`, and a source from another
+  course shows that course's title when the event carries `course_title`. Other
+  sources link to their own `http(s)` URL;
+- says, before the first answer, that the assistant is AI, that only the team
+  running it reads stored conversations, and that the learner must not enter
+  their bank's data;
+- blocks a message over 500 characters and shows the count. Characters are
+  counted as code points, as the assistant counts them;
+- **Nowa rozmowa** / **New conversation** posts `{course_id}` to
+  `<QHUB_ASSISTANT_URL>chat/new`. The panel clears the course's conversation
+  only after the assistant confirms; if the request fails, the history stays;
+- shows every string in Polish when Learning renders in Polish (react-intl's
+  locale from frontend-platform), otherwise in English.
+
+### Stream format
+
+The assistant's event schema is not final. The panel reads `text/event-stream`
+events with a `data:` line each:
+
+- `delta`: a JSON string, appended to the answer;
+- `sources`: a JSON array of objects with `course_id` and `unit_id` (Open edX
+  keys), `unit_title`, and optionally `course_title`; or `url` and `title` for
+  a link;
+- `done`: a JSON object. When it carries an `answer` string, that replaces the
+  streamed text; when no `sources` event came, its `citations` array is used.
+  This keeps the panel compatible with the PoC's current `done` event.
+
+Other event names are ignored. A stream that ends without `done` leaves a
+partial answer with a retry button.
+
+The panel also keeps each course's conversation, draft and open state in
+`sessionStorage` for the tab, separately for each learner and assistant URL. An
+interrupted request becomes retryable after a reload and is not sent again
+automatically. If browser storage is unavailable, the panel works in memory.
+
+The panel renders Markdown and LaTeX math: `$...$` inline and display math
+between two separate lines containing `$$`. Embedded HTML is ignored. KaTeX and
+its fonts are bundled locally, without a CDN. The panel follows the host theme
+and its Paragon tokens. UI follow-ups are tracked in [TODO.md](TODO.md).
+
+## Develop the panel
+
+Use Node.js 22.15 or later and Python 3.11 or later. No Tutor, Open edX,
+Docker, Python packages or model credentials are needed for the preview.
+
+```bash
+npm ci
+npm run dev
+```
+
+Open <http://127.0.0.1:5173>. The preview renders the same conversation
+component against a local mock of the assistant, `dev/server.py`, which streams
+`delta`, `sources` and `done` and confirms `chat/new`. Change the course,
+lesson, Learning language, theme and response scenario (normal, slow, error,
+`403`) in the sidebar. The mock's courses and lessons are explicit fixtures; it
+checks no login.
+
+Frontend changes reload automatically. Changes to `dev/*.py` restart the mock.
+Ctrl+C stops both processes. Set `QHUB_ASSISTANT_DEV_PORT` and
+`QHUB_ASSISTANT_DEV_API_PORT` if ports 5173 and 8765 are occupied. Set
+`QHUB_ASSISTANT_PYTHON` if the Python executable is not named `python3`.
+
+### Acceptance scenario
+
+**Given** the preview with a selected lesson,
+**when** the learner opens it and sends a question,
+**then** the AI and data notice is visible before the answer, the answer
+streams, and its sources appear as cards. A message over 500 characters cannot
+be sent. **New conversation** clears the course only after the mock confirms;
+with the error scenario, the history stays.
+
+Also check that changing a lesson keeps the conversation, changing a course
+isolates it, and retrying an error uses the original question and lesson.
 
 ## Install
 
@@ -15,56 +105,81 @@ Verify the wheel checksum, install it in the environment that runs Tutor,
 then enable it:
 
 ```bash
-pip install /path/to/tutor_qhub_assistant-0.1.0-py3-none-any.whl
+pip install /path/to/tutor_qhub_assistant-<version>-py3-none-any.whl
 tutor plugins enable mfe qhub-assistant
-tutor config save --set QHUB_LEARNING_ASSISTANT_DIAGNOSTIC=true
+tutor config save --set QHUB_ASSISTANT_URL=https://assistant.example.org/
 tutor images build mfe
 ```
+
+`QHUB_ASSISTANT_URL` is the assistant's base URL, ending with `/`. It has no
+default: `tutor config save` without it fails with
+`Missing configuration value: 'QHUB_ASSISTANT_URL' is undefined`. The assistant
+must run on a host that receives Learning's session cookies, allow Learning's
+origin with credentials, and send the CORS headers on error responses too, so
+the panel can read `401` and `403`.
 
 Use the resulting MFE image through your environment's existing deployment
 process. Enabling this plugin does not deploy an environment.
 
-The flag is a **build-time** setting. Changing it does not change an existing
-bundle or a page already loaded in a browser. To turn diagnostics off, rebuild
-with the flag set to `false`, or restore the previous MFE image and reload.
+The URL and `QHUB_LEARNING_ASSISTANT_DIAGNOSTIC` (default `false`) are
+**build-time** settings. Changing them does not change an existing bundle or a
+page already loaded in a browser. To remove the panel, disable the plugin and
+rebuild, or restore the previous MFE image and reload.
+
+## Try it in a local Open edX stack
+
+`make local-mfe` rebuilds Learning of an existing local Tutor stack with this
+checkout and swaps the stack's MFE image (`STACK=` selects the stack, default
+`~/Projects/quantum-hub-curriculum`). The panel calls `QHUB_ASSISTANT_URL`,
+by default the mock at `http://127.0.0.1:8765/api/`. Run the mock with the
+stack's Learning origin, which it then allows with credentials:
+
+```bash
+QHUB_ASSISTANT_PREVIEW_ORIGIN=http://apps.local.openedx.io python3 dev/server.py
+make local-mfe
+```
+
+To use another assistant, export `QHUB_ASSISTANT_URL` before `make local-mfe`.
+The script prints the rollback command.
 
 ## Integration boundary
 
 The plugin contributes to
-`org.openedx.frontend.layout.learning_header_actions.v1` through Tutor's
-`PLUGIN_SLOTS` hook. It preserves the header's default content. The panel uses
-the React and React Router versions already installed by Learning, so it needs
-no separate npm package.
+`org.openedx.frontend.layout.learning_header_actions.v1` through tutor-mfe's
+`PLUGIN_SLOTS` hook and preserves the header's default content. The panel uses
+the React, React Router, frontend-platform and react-intl versions already
+installed by Learning. The plugin installs its Markdown and math dependencies
+only in the Learning build. Both builds read versions from the frontend
+`package.json`.
 
-The fields shown are `pathname`, `courseId`, `sequenceId` and `unitId` from
-`useLocation()` and `useParams()`. Missing parameters are shown explicitly. This
-is diagnostic context, not proof of authorization. A future LMS adapter must
-authenticate the learner and check access before calling an assistant backend.
+The diagnostic panel (`QHUB_LEARNING_ASSISTANT_DIAGNOSTIC=true`) shows
+`pathname`, `courseId`, `sequenceId` and `unitId` from `useLocation()` and
+`useParams()`.
 
 ## Verify
 
 ```bash
 uv sync
-uv run ruff check .
-uv run ruff format --check .
-uv run mypy
-uv run python tests/check_render.py
-uv build
+npm ci
+make check
+npm test
+npm run build
 ```
 
-The render check uses real Tutor in an isolated temporary directory and tests
-the default, enabled, disabled and plugin-removed states. It does not start an
-LMS or claim to replace a browser test.
-
-The diagnostic's browser behavior was tested before extraction on the local
-Curriculum stack: direct lesson entry, SPA navigation to another unit,
-Progress/Dates, another course and restoration of the original bundle.
-After installing a release, repeat those cases with the generated MFE image.
+`npm test` covers stream parsing, the 401 refresh and single retry, the
+500-character limit, the language choice, source links, conversation recovery
+and the new-conversation rule. The Python tests exercise the mock's real HTTP
+handler without a listening socket. The render scenario uses real Tutor in an
+isolated temporary directory: the missing URL, the panel, the diagnostic toggle,
+the packaged frontend and the removed plugin. It does not start an LMS or
+replace a browser test.
 
 ## Release and source availability
 
-GitHub Actions runs lint, strict type checking, the real Tutor render scenario,
-package builds and the installed-wheel scenario on Python 3.12 and 3.14.
+GitHub Actions runs lint, strict type checking, mock tests, the real Tutor
+render scenario, package builds and the installed-wheel scenario on Python
+3.12 and 3.14. A separate Node.js job tests the panel logic, then builds
+the conversation preview.
 It runs for pull requests, pushes to `main`, version tags and manual requests.
 
 After all checks pass on `main`, a new version from `pyproject.toml` is published

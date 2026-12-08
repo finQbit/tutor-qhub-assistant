@@ -1,3 +1,7 @@
 include Makefile
 recursive-include .github/workflows *.yml
-recursive-include tests *.py
+recursive-include tests *.py *.mjs
+include package.json package-lock.json webpack.config.cjs
+recursive-include frontend *.jsx *.css *.html
+recursive-include dev *.py *.mjs
+include TODO.md
