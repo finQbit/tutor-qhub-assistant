@@ -11,8 +11,9 @@ for the work process.
 
 ## Commands
 
-1. Install tools with `mise trust && mise install`.
+1. Install Make, uv and Node.js with `mise trust && mise install`.
 2. Run `mise exec -- make setup` to install dependencies.
+   Use uv to run Python. It reads the version from `.python-version`.
 3. Keep `mise exec -- make dev` running during preview work and watch its log.
 4. Run `mise exec -- make check` for both Python and frontend checks.
 

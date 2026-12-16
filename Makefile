@@ -18,7 +18,7 @@ check-frontend:
 	npm run build
 
 dev:
-	npm run dev
+	uv run npm run dev
 
 local-mfe: ## Rebuild Learning in the local stack: make local-mfe [STACK=~/Projects/quantum-hub-curriculum]
 	dev/local-mfe.sh $(STACK)
