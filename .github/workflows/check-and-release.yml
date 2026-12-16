@@ -19,6 +19,8 @@ jobs:
       fail-fast: false
       matrix:
         python: ["3.12", "3.14"]
+    env:
+      UV_PYTHON: ${{ matrix.python }}
     steps:
       - name: Check out sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -45,7 +47,7 @@ jobs:
         run: uv sync
 
       - name: Lint, typecheck, render and build
-        run: make check
+        run: make check-python
 
       - name: Verify the installed wheel
         run: |
@@ -79,7 +81,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: "22"
+          node-version: "22.24.0"
           cache: npm
 
       - name: Install preview dependencies
@@ -90,6 +92,35 @@ jobs:
 
       - name: Build conversation preview
         run: npm run build
+
+  fresh-clone:
+    name: Fresh clone
+    runs-on: ubuntu-24.04
+    container: debian:13-slim
+    timeout-minutes: 15
+    steps:
+      - name: Install Git and download tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git curl ca-certificates
+
+      - name: Check out sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install mise
+        run: |
+          curl -fsSL https://mise.run -o /tmp/install-mise.sh
+          sh /tmp/install-mise.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Repeat setup and run all checks
+        run: |
+          mise trust && mise install
+          mise exec -- make setup
+          mise exec -- make setup
+          mise exec -- make check
 
   release:
     name: Publish versioned release

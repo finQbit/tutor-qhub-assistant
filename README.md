@@ -64,23 +64,44 @@ between two separate lines containing `$$`. Embedded HTML is ignored. KaTeX and
 its fonts are bundled locally, without a CDN. The panel follows the host theme
 and its Paragon tokens. UI follow-ups are tracked in [TODO.md](TODO.md).
 
-## Develop the panel
+## Set up and check a fresh clone
 
-Use Node.js 22.15 or later and Python 3.11 or later. No Tutor, Open edX,
-Docker, Python packages or model credentials are needed for the preview.
+**Given** a fresh clone with only Git, a shell and [mise](https://mise.jdx.dev/),
+**when** you install the tools and run setup twice,
+**then** both check suites pass without a Docker daemon, secrets or cloud access.
+
+Run these commands from the repository root. For everyday use, run setup once.
 
 ```bash
-npm ci
-npm run dev
+mise trust && mise install
+mise exec -- make setup
+mise exec -- make setup
+mise exec -- make check
+```
+
+`mise.toml` pins Make, uv, Node.js and Python. Setup installs dependencies
+from `uv.lock` and `package-lock.json`. Downloads need network access.
+
+## Develop the panel
+
+Start the preview after setup. It runs without a Tutor stack or model credentials.
+For the preview alone, `mise exec -- npm ci` is enough instead of the full setup.
+
+```bash
+mise exec -- make dev
 ```
 
 Open <http://127.0.0.1:5173>. The preview renders the same conversation
 component against a local mock of the assistant, `dev/server.py`, which streams
 `delta`, `sources` and `done` and confirms `chat/new`. Change the course,
 lesson, Learning language, theme and response scenario (normal, slow, error,
-`403`) in the sidebar. The mock's courses and lessons are explicit fixtures; it
-checks no login.
+`403`) in the sidebar. The mock uses the `COURSES` fixtures in `dev/server.py`
+and skips login. Ask “What is a qubit?” to test math rendering.
 
+### Debug the preview
+
+Inspect `/api/chat/stream` in the browser's Network tab to see the events.
+Select **Błąd połączenia** in the sidebar to reproduce a `503` response.
 Frontend changes reload automatically. Changes to `dev/*.py` restart the mock.
 Ctrl+C stops both processes. Set `QHUB_ASSISTANT_DEV_PORT` and
 `QHUB_ASSISTANT_DEV_API_PORT` if ports 5173 and 8765 are occupied. Set
@@ -151,8 +172,8 @@ the mock with the stack's Learning origin, which it then allows with
 credentials:
 
 ```bash
-QHUB_ASSISTANT_PREVIEW_ORIGIN=http://apps.local.openedx.io python3 dev/server.py
-make local-mfe
+QHUB_ASSISTANT_PREVIEW_ORIGIN=http://apps.local.openedx.io mise exec -- python3 dev/server.py   # keep it running
+mise exec -- make local-mfe   # in another terminal
 ```
 
 To use another assistant, export `QHUB_ASSISTANT_URL` before `make local-mfe`.
@@ -176,13 +197,13 @@ The diagnostic panel (`QHUB_LEARNING_ASSISTANT_DIAGNOSTIC=true`) shows
 
 ## Verify
 
-```bash
-uv sync
-npm ci
-make check
-npm test
-npm run build
-```
+`mise exec -- make check` runs both targets. Run either target separately
+to investigate a failure.
+
+1. `mise exec -- make check-python` runs Ruff lint and format checks, strict
+   mypy, the Python tests, the Tutor render scenario and the package build.
+2. `mise exec -- make check-frontend` runs `npm test` and builds the
+   conversation preview with `npm run build`.
 
 `npm test` covers stream parsing, the 401 refresh and single retry, the
 500-character limit, the language choice, source links, conversation recovery,
@@ -191,19 +212,25 @@ without the value and posts to it when present. The Python tests exercise the
 mock's real HTTP handler without a listening socket. The render scenario uses
 real Tutor in an isolated temporary directory: the missing URL, the URL in the
 LMS settings and not in the bundle, the panel, the diagnostic toggle, the
-packaged frontend and the removed plugin. It does not start an LMS or
-replace a browser test.
+packaged frontend and the removed plugin. It does not start an LMS.
+
+Run the [browser scenario](#acceptance-scenario) against the mock without
+Docker. Only the [Learning rebuild and browser check in Open edX](#try-it-in-a-local-open-edx-stack)
+need the Tutor stack with Docker.
 
 ## Release and source availability
 
 GitHub Actions runs lint, strict type checking, mock tests, the real Tutor
 render scenario, package builds and the installed-wheel scenario on Python
 3.12 and 3.14. A separate Node.js job tests the panel logic, then builds
-the conversation preview.
-It runs for pull requests, pushes to `main`, version tags and manual requests.
+the conversation preview. **Fresh clone** repeats setup and runs both check
+targets in a minimal Debian container.
+The workflow runs for pull requests, pushes to `main`, version tags and manual requests.
 
-After all checks pass on `main`, a new version from `pyproject.toml` is published
-as `v<version>`. Each release contains the wheel, source archive and `SHA256SUMS`.
+Publication on `main` waits for both Python jobs and **Conversation preview**.
+It runs independently of **Fresh clone**. The workflow publishes a new version
+from `pyproject.toml` as `v<version>`. Each release contains the wheel,
+source archive and `SHA256SUMS`.
 The workflow creates the tag at the checked commit. An existing release is never
 overwritten: bump `project.version` to publish a new version.
 
