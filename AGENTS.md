@@ -1,7 +1,8 @@
 # Local rules
 
-Follow [quantum-hub-design](https://github.com/finQbit/quantum-hub-design)
-for platform decisions and [WORKFLOW.md](https://github.com/finQbit/quantum-hub-design/blob/main/WORKFLOW.md)
+[Accepted ADRs](https://github.com/finQbit/quantum-hub-design/blob/main/decisions/README.md)
+on `main` of quantum-hub-design are the source of platform decisions.
+Follow [WORKFLOW.md](https://github.com/finQbit/quantum-hub-design/blob/main/WORKFLOW.md)
 for the work process.
 
 - Use `agent/QH-<number>-<topic>` branches. Only a human merges to `main`.
