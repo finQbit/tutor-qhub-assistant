@@ -79,13 +79,14 @@ mise exec -- make setup
 mise exec -- make check
 ```
 
-`mise.toml` pins Make, uv, Node.js and Python. Setup installs dependencies
-from `uv.lock` and `package-lock.json`. Downloads need network access.
+`mise.toml` pins Make, uv and Node.js. uv reads `.python-version` and
+downloads Python if needed. Setup installs dependencies from `uv.lock`
+and `package-lock.json`. Downloads need network access.
 
 ## Develop the panel
 
 Start the preview after setup. It runs without a Tutor stack or model credentials.
-For the preview alone, `mise exec -- npm ci` is enough instead of the full setup.
+`make dev` runs npm through uv so the mock uses `python3` from `.venv`.
 
 ```bash
 mise exec -- make dev
@@ -105,7 +106,7 @@ Select **Błąd połączenia** in the sidebar to reproduce a `503` response.
 Frontend changes reload automatically. Changes to `dev/*.py` restart the mock.
 Ctrl+C stops both processes. Set `QHUB_ASSISTANT_DEV_PORT` and
 `QHUB_ASSISTANT_DEV_API_PORT` if ports 5173 and 8765 are occupied. Set
-`QHUB_ASSISTANT_PYTHON` if the Python executable is not named `python3`.
+`QHUB_ASSISTANT_PYTHON` to override the mock's Python executable.
 
 ### Acceptance scenario
 
@@ -172,7 +173,7 @@ the mock with the stack's Learning origin, which it then allows with
 credentials:
 
 ```bash
-QHUB_ASSISTANT_PREVIEW_ORIGIN=http://apps.local.openedx.io mise exec -- python3 dev/server.py   # keep it running
+QHUB_ASSISTANT_PREVIEW_ORIGIN=http://apps.local.openedx.io mise exec -- uv run python dev/server.py   # keep it running
 mise exec -- make local-mfe   # in another terminal
 ```
 
