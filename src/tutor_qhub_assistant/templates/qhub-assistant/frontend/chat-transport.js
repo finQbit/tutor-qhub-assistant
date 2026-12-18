@@ -39,6 +39,7 @@ export async function readChatResponse(response, onDelta = () => {}) {
   }
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
+  let answerId;
   let answer = '', sources = null, done = false;
   const parse = createSseParser((kind, raw) => {
     if (done || !['delta', 'sources', 'done'].includes(kind)) return;
@@ -52,6 +53,7 @@ export async function readChatResponse(response, onDelta = () => {}) {
       sources = data.filter(isRecord);
     } else {
       if (typeof data?.answer === 'string') answer = data.answer;
+      if (typeof data?.answer_id === 'string') answerId = data.answer_id;
       sources ??= Array.isArray(data?.citations) ? data.citations.filter(isRecord) : [];
       done = true;
     }
@@ -63,7 +65,7 @@ export async function readChatResponse(response, onDelta = () => {}) {
       if (end) break;
     }
     if (!done) throw new Error('Stream ended before done');
-    return { answer, sources };
+    return { answer, sources, ...(answerId !== undefined ? { answerId } : {}) };
   } finally {
     await reader.cancel().catch(() => {});
     reader.releaseLock();
@@ -121,4 +123,9 @@ export function sourceHref(source, courseUrl) {
     return `${courseUrl}/${encodeURIComponent(course)}/${encodeURIComponent(unit)}`;
   }
   return httpUrl(source.url);
+}
+
+export async function saveRating(assistantUrl, body, options) {
+  const response = await postToAssistant(assistantUrl, 'chat/rating', body, options);
+  if (response.status !== 204) throw new Error('Unconfirmed rating');
 }

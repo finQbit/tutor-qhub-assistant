@@ -1,3 +1,4 @@
+import AnswerRating from './AnswerRating';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import AssistantAnswer from './AssistantAnswer';
 import { messagesFor } from './chat-messages';
@@ -8,7 +9,7 @@ import './assistant.css';
 const emptyThread = () => ({ turns: [], draft: '' });
 const text = value => (typeof value === 'string' && value ? value : null);
 
-function Sources({ sources, courseKey, courseUrl, m }) {
+export function Sources({ sources, courseKey, courseUrl, m }) {
   if (!sources?.length) return null;
   const key = source => `${source.course_id}|${source.unit_id}|${source.url}`;
   const unique = sources.filter((source, index) => sources.findIndex(item => key(item) === key(source)) === index);
@@ -23,8 +24,8 @@ function Sources({ sources, courseKey, courseUrl, m }) {
     );
   });
   return (
-    <div className="qhub-chat__sources">
-      <p className="qhub-chat__sources-label">{m.sources}</p>
+    <details className="qhub-chat__sources">
+      <summary className="qhub-chat__sources-label">{m.sources}</summary>
       <ul>{items.slice(0, 3)}</ul>
       {items.length > 3 && (
         <details className="qhub-chat__sources-more">
@@ -35,7 +36,16 @@ function Sources({ sources, courseKey, courseUrl, m }) {
           <ul>{items.slice(3)}</ul>
         </details>
       )}
-    </div>
+    </details>
+  );
+}
+
+function AssistantMessage({ m, pending = false, children }) {
+  return (
+    <article className="qhub-chat__message qhub-chat__message--assistant" aria-label={m.answer} aria-busy={pending}>
+      <div className="qhub-chat__message-label"><span className="qhub-chat__mini-mark" aria-hidden="true">✦</span> {m.assistant}</div>
+      {children}
+    </article>
   );
 }
 
@@ -46,7 +56,7 @@ export default function AssistantChat(props) {
 }
 
 function AssistantChatSession({
-  courseKey, unitKey = null, courseTitle, unitTitle = null, sendMessage, startNewConversation,
+  courseKey, unitKey = null, courseTitle, unitTitle = null, sendMessage, startNewConversation, saveRating,
   storageKey = null, locale, courseUrl = null,
 }) {
   const m = messagesFor(locale);
@@ -73,7 +83,7 @@ function AssistantChatSession({
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [courseKey, thread.turns]);
+  }, [courseKey, lastTurn?.id, lastTurn?.answer, lastTurn?.pending]);
 
   useEffect(() => setResetFailed(false), [courseKey]);
 
@@ -90,7 +100,7 @@ function AssistantChatSession({
           ? { ...item, answer: partial } : item) }));
       } });
       updateThread(key, current => ({ ...current, turns: current.turns.map(item => item.id === turn.id
-        ? { ...item, pending: false, answer: response.answer, sources: response.sources } : item) }));
+        ? { ...item, pending: false, answer: response.answer, sources: response.sources, answerId: response.answerId } : item) }));
     } catch (error) {
       updateThread(key, current => ({ ...current, turns: current.turns.map(item => item.id === turn.id
         ? { ...item, pending: false, error: true, forbidden: error?.status === 403 } : item) }));
@@ -131,17 +141,15 @@ function AssistantChatSession({
     <section className="qhub-chat" aria-label={m.title} lang={m.lang}>
       <header className="qhub-chat__header">
         <div className="qhub-chat__identity"><span className="qhub-chat__mark" aria-hidden="true">Q</span><div><h2>{m.title}</h2><p>Quantum Hub</p></div></div>
-        <div className="qhub-chat__context"><span>{m.course}</span><strong>{courseTitle || courseKey}</strong><p>{unitTitle || m.wholeCourse}</p></div>
       </header>
 
       <div className="qhub-chat__conversation" role="log" aria-label={m.conversation} aria-live="polite" aria-relevant="additions text">
         {thread.turns.length === 0 && (
-          <div className="qhub-chat__welcome">
-            <span className="qhub-chat__spark" aria-hidden="true">✦</span>
-            <h3>{m.welcome}</h3>
-            <p>{m.welcomeHint}</p>
-            <p className="qhub-chat__welcome-context">{unitTitle ? <>{m.lessonContext} <strong>{unitTitle}</strong>.</> : m.courseContext}</p>
-          </div>
+          <AssistantMessage m={m}>
+            <div className="qhub-chat__answer">
+              <p>{unitTitle ? m.lessonGreeting(unitTitle) : m.courseGreeting(courseTitle || courseKey)}</p>
+            </div>
+          </AssistantMessage>
         )}
         {thread.turns.map(turn => (
           <div className="qhub-chat__turn" key={`${courseKey}:${turn.id}`}>
@@ -149,8 +157,7 @@ function AssistantChatSession({
               <div className="qhub-chat__message-label">{m.you}{turn.unitTitle && <span>{turn.unitTitle}</span>}</div>
               <p>{turn.question}</p>
             </article>
-            <article className="qhub-chat__message qhub-chat__message--assistant" aria-label={m.answer} aria-busy={turn.pending || false}>
-              <div className="qhub-chat__message-label"><span className="qhub-chat__mini-mark" aria-hidden="true">✦</span> {m.assistant}</div>
+            <AssistantMessage m={m} pending={turn.pending}>
               {turn.answer && <AssistantAnswer>{turn.answer}</AssistantAnswer>}
               {turn.pending ? <p className="qhub-chat__pending"><span className="qhub-chat__dots" aria-hidden="true"><i /><i /><i /></span>{m.pending}</p> : turn.error ? (
                 <div className="qhub-chat__error" role="alert">
@@ -158,7 +165,13 @@ function AssistantChatSession({
                   {!turn.forbidden && <button type="button" onClick={() => void deliver(courseKey, turn)} disabled={pending}>{m.retry}</button>}
                 </div>
               ) : <Sources sources={turn.sources} courseKey={courseKey} courseUrl={courseUrl} m={m} />}
-            </article>
+              {typeof turn.answerId === 'string' && (
+                <AnswerRating answerId={turn.answerId} rating={turn.rating} commented={turn.commented} m={m} saveRating={saveRating}
+                  onSaved={(rating, commented) => updateThread(courseKey, current => ({
+                    ...current, turns: current.turns.map(item => item.answerId === turn.answerId ? { ...item, rating, commented } : item),
+                  }))} />
+              )}
+            </AssistantMessage>
           </div>
         ))}
         <div ref={end} />

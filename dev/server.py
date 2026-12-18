@@ -5,9 +5,10 @@ from __future__ import annotations
 import json
 import os
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 MAX_MESSAGE_LENGTH = 500
 
@@ -73,6 +74,7 @@ class MockError(Exception):
 class PreviewSettings:
     frontend_port: int = 5173
     extra_origin: str = ""
+    ratings: dict[str, tuple[str, str | None] | None] = field(default_factory=dict, compare=False)
 
     @property
     def origins(self) -> set[str]:
@@ -159,6 +161,21 @@ def encode_event(kind: str, data: object) -> bytes:
     return f"event: {kind}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n".encode()
 
 
+def save_rating(settings: PreviewSettings, data: object) -> None:
+    if not isinstance(data, dict) or data.keys() - {"answer_id", "rating", "comment"}:
+        raise MockError(422, "Invalid rating body.")
+    answer_id = data.get("answer_id")
+    rating = data.get("rating")
+    comment = data.get("comment")
+    if not isinstance(answer_id, str) or rating not in ("up", "down"):
+        raise MockError(422, "Invalid answer or rating.")
+    if "comment" in data and (not isinstance(comment, str) or len(comment) > MAX_MESSAGE_LENGTH):
+        raise MockError(422, "Invalid comment.")
+    if answer_id not in settings.ratings:
+        raise MockError(404, "Unknown answer.")
+    settings.ratings[answer_id] = (rating, comment)
+
+
 def create_handler(settings: PreviewSettings) -> type[BaseHTTPRequestHandler]:
     class PreviewHandler(BaseHTTPRequestHandler):
         def start(self, status: int, content_type: str | None = None) -> None:
@@ -214,7 +231,7 @@ def create_handler(settings: PreviewSettings) -> type[BaseHTTPRequestHandler]:
 
         def do_POST(self) -> None:
             try:
-                if self.path not in {"/api/chat/stream", "/api/chat/new"}:
+                if self.path not in {"/api/chat/stream", "/api/chat/new", "/api/chat/rating"}:
                     raise MockError(404, "Not found.")
                 origin = self.headers.get("Origin")
                 if origin and origin not in settings.origins:
@@ -222,6 +239,8 @@ def create_handler(settings: PreviewSettings) -> type[BaseHTTPRequestHandler]:
                 if self.headers.get_content_type() != "application/json":
                     raise MockError(415, "Send JSON.")
                 length = int(self.headers.get("Content-Length", "0"))
+                if length == 0 and self.path == "/api/chat/rating":
+                    raise MockError(422, "Missing rating body.")
                 if not 0 < length <= 65536:
                     raise MockError(413, "Request too large.")
                 data = json.loads(self.rfile.read(length))
@@ -231,8 +250,12 @@ def create_handler(settings: PreviewSettings) -> type[BaseHTTPRequestHandler]:
                     raise MockError(403, "Not enrolled in this course.")
                 if scenario == "error":
                     raise MockError(503, "The assistant is unavailable.")
-                if self.path == "/api/chat/new":
-                    if not isinstance(data, dict) or not isinstance(data.get("course_id"), str):
+                if self.path == "/api/chat/rating":
+                    save_rating(settings, data)
+                if self.path != "/api/chat/stream":
+                    if self.path == "/api/chat/new" and (
+                        not isinstance(data, dict) or not isinstance(data.get("course_id"), str)
+                    ):
                         raise MockError(400, "Expected course_id.")
                     self.start(204)
                     self.send_header("Content-Length", "0")
@@ -249,13 +272,19 @@ def create_handler(settings: PreviewSettings) -> type[BaseHTTPRequestHandler]:
                         self.wfile.flush()
                         time.sleep(0.035)
                     self.wfile.write(encode_event("sources", mock_sources(course_id, unit_id)))
-                    self.wfile.write(encode_event("done", {}))
+                    answer_id = uuid4().hex
+                    settings.ratings[answer_id] = None
+                    self.wfile.write(
+                        encode_event("done", {"answer": answer, "answer_id": answer_id})
+                    )
                 except (BrokenPipeError, ConnectionResetError):
                     pass
             except MockError as error:
                 self.send_json(error.status, {"detail": str(error)})
             except (ValueError, UnicodeError):
-                self.send_json(400, {"detail": "Invalid JSON."})
+                self.send_json(
+                    422 if self.path == "/api/chat/rating" else 400, {"detail": "Invalid JSON."}
+                )
 
     return PreviewHandler
 

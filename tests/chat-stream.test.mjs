@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  createSseParser, readChatResponse, sendChat, sourceHref, startNewConversation,
+  createSseParser, readChatResponse, saveRating, sendChat, sourceHref, startNewConversation,
 } from '../src/tutor_qhub_assistant/templates/qhub-assistant/frontend/chat-transport.js';
 
 const event = (kind, data) => `event: ${kind}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -99,4 +99,30 @@ test('a cited unit links to Learning; other sources only to their own http(s) UR
   assert.equal(sourceHref(unit, null), null);
   assert.equal(sourceHref({ url: 'https://qiskit.org/' }, '/learning/course'), 'https://qiskit.org/');
   assert.equal(sourceHref({ url: 'javascript:alert(1)' }, '/learning/course'), null);
+});
+
+test('given done, when read, then only string answer ids survive', async () => {
+  for (const id of ['second', 42, null]) {
+    const result = await readChatResponse(stream(event('done', { answer_id: id })));
+    assert.equal(result.answerId, typeof id === 'string' ? id : undefined);
+  }
+});
+
+test('given two answers, when rating the second twice, then post once per save', async () => {
+  const calls = [];
+  const fetch = async (url, options) => {
+    calls.push([url, JSON.parse(options.body)]);
+    return new Response(null, { status: 204 });
+  };
+  const { beginSave } = await import('../src/tutor_qhub_assistant/templates/qhub-assistant/frontend/answer-rating.js');
+  const answers = await Promise.all(['first', 'second'].map(answer_id =>
+    readChatResponse(stream(event('done', { answer_id })))));
+  const { answerId } = answers[1];
+  for (const state of [beginSave({}, answerId, 'down'), beginSave({ comment: ' ok ' }, answerId, 'down', true)]) {
+    await saveRating('/api/', state.body, { fetch });
+  }
+  assert.deepEqual(calls, [
+    ['/api/chat/rating', { answer_id: 'second', rating: 'down' }],
+    ['/api/chat/rating', { answer_id: 'second', rating: 'down', comment: ' ok ' }],
+  ]);
 });
