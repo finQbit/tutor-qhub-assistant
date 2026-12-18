@@ -120,3 +120,39 @@ for (const [locale, prompt, thanks, label] of [
     assert.match(html, new RegExp(`^<details class="qhub-chat__sources"><summary[^>]*>${label}</summary><ul>.*Unit.*</ul></details>$`));
   });
 }
+
+const { default: AssistantChat } = await import(base + 'AssistantChat.jsx');
+function renderChat(props) {
+  return renderToStaticMarkup(React.createElement(AssistantChat, { courseKey: 'Q', ...props }));
+}
+
+for (const [locale, label, unitTitle, greeting] of [
+  ['pl', 'Asystent', 'Spin', 'Cześć! Pomogę Ci zrozumieć lekcję „Spin”. Zapytaj o pojęcie, przykład albo wyjaśnienie krok po kroku.'],
+  ['pl', 'Asystent', null, 'Cześć! Pomogę Ci zrozumieć materiał kursu „Quantum”. Zapytaj o pojęcie, przykład albo wyjaśnienie krok po kroku.'],
+  ['en', 'Assistant', 'Spin', 'Hi! I can help you understand the lesson “Spin”. Ask about a concept, an example or a step-by-step explanation.'],
+  ['en', 'Assistant', null, 'Hi! I can help you understand the course “Quantum”. Ask about a concept, an example or a step-by-step explanation.'],
+]) {
+  test(`given an empty ${locale} chat, when opened for a ${unitTitle ? 'lesson' : 'course'}, then only one assistant greets the learner`, () => {
+    const html = renderChat({ locale, unitTitle, courseTitle: 'Quantum' });
+    const articles = html.match(/<article\b.*?<\/article>/gs) || [];
+    assert.equal(articles.length, 1);
+    assert.match(articles[0], /class="qhub-chat__message qhub-chat__message--assistant"/);
+    assert.ok(articles[0].includes(`</span> ${label}</div>`));
+    assert.ok(articles[0].includes(greeting));
+    assert.doesNotMatch(html, /qhub-chat__(context|welcome|sources)|qhub-rating|<h3/);
+  });
+}
+
+test('given no course title, when opened, then the greeting uses the course key', () => {
+  assert.match(renderChat({ locale: 'en' }), /understand the course “Q”/);
+});
+
+test('given a saved turn, when restored, then the answer replaces the greeting', t => {
+  const turn = { id: 1, question: 'Spin?', request: { course_id: 'Q', unit_id: null, message: 'Spin?' }, answer: 'Saved answer', sources: [] };
+  const saved = JSON.stringify({ Q: { draft: '', turns: [turn] } });
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: { getItem: () => saved } });
+  t.after(() => { delete globalThis.sessionStorage; });
+  const html = renderChat({ locale: 'en', storageKey: 'chat' });
+  assert.match(html, /Saved answer/);
+  assert.doesNotMatch(html, /Hi!|Cześć!|qhub-chat__context/);
+});

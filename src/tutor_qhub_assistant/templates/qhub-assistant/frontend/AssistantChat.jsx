@@ -40,6 +40,15 @@ export function Sources({ sources, courseKey, courseUrl, m }) {
   );
 }
 
+function AssistantMessage({ m, pending = false, children }) {
+  return (
+    <article className="qhub-chat__message qhub-chat__message--assistant" aria-label={m.answer} aria-busy={pending}>
+      <div className="qhub-chat__message-label"><span className="qhub-chat__mini-mark" aria-hidden="true">✦</span> {m.assistant}</div>
+      {children}
+    </article>
+  );
+}
+
 /** A course-scoped chat. The host supplies authenticated transport and LMS context. */
 export default function AssistantChat(props) {
   // Remount the session when the host changes the learner or transport scope.
@@ -132,17 +141,15 @@ function AssistantChatSession({
     <section className="qhub-chat" aria-label={m.title} lang={m.lang}>
       <header className="qhub-chat__header">
         <div className="qhub-chat__identity"><span className="qhub-chat__mark" aria-hidden="true">Q</span><div><h2>{m.title}</h2><p>Quantum Hub</p></div></div>
-        <div className="qhub-chat__context"><span>{m.course}</span><strong>{courseTitle || courseKey}</strong><p>{unitTitle || m.wholeCourse}</p></div>
       </header>
 
       <div className="qhub-chat__conversation" role="log" aria-label={m.conversation} aria-live="polite" aria-relevant="additions text">
         {thread.turns.length === 0 && (
-          <div className="qhub-chat__welcome">
-            <span className="qhub-chat__spark" aria-hidden="true">✦</span>
-            <h3>{m.welcome}</h3>
-            <p>{m.welcomeHint}</p>
-            <p className="qhub-chat__welcome-context">{unitTitle ? <>{m.lessonContext} <strong>{unitTitle}</strong>.</> : m.courseContext}</p>
-          </div>
+          <AssistantMessage m={m}>
+            <div className="qhub-chat__answer">
+              <p>{unitTitle ? m.lessonGreeting(unitTitle) : m.courseGreeting(courseTitle || courseKey)}</p>
+            </div>
+          </AssistantMessage>
         )}
         {thread.turns.map(turn => (
           <div className="qhub-chat__turn" key={`${courseKey}:${turn.id}`}>
@@ -150,8 +157,7 @@ function AssistantChatSession({
               <div className="qhub-chat__message-label">{m.you}{turn.unitTitle && <span>{turn.unitTitle}</span>}</div>
               <p>{turn.question}</p>
             </article>
-            <article className="qhub-chat__message qhub-chat__message--assistant" aria-label={m.answer} aria-busy={turn.pending || false}>
-              <div className="qhub-chat__message-label"><span className="qhub-chat__mini-mark" aria-hidden="true">✦</span> {m.assistant}</div>
+            <AssistantMessage m={m} pending={turn.pending}>
               {turn.answer && <AssistantAnswer>{turn.answer}</AssistantAnswer>}
               {turn.pending ? <p className="qhub-chat__pending"><span className="qhub-chat__dots" aria-hidden="true"><i /><i /><i /></span>{m.pending}</p> : turn.error ? (
                 <div className="qhub-chat__error" role="alert">
@@ -165,7 +171,7 @@ function AssistantChatSession({
                     ...current, turns: current.turns.map(item => item.answerId === turn.answerId ? { ...item, rating, commented } : item),
                   }))} />
               )}
-            </article>
+            </AssistantMessage>
           </div>
         ))}
         <div ref={end} />
