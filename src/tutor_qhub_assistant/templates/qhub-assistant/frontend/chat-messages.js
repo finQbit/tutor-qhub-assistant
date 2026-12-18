@@ -2,6 +2,8 @@
 const messages = {
   pl: {
     lang: 'pl',
+    up: 'Pomocna odpowiedź', down: 'Niepomocna odpowiedź', addComment: 'Dodaj komentarz',
+    comment: 'Komentarz', sendComment: 'Wyślij', ratingFailed: 'Nie udało się zapisać oceny.', retryRating: 'Spróbuj ponownie',
     open: 'Asystent',
     panel: 'Panel asystenta kursu',
     close: 'Zamknij',
@@ -40,6 +42,8 @@ const messages = {
   },
   en: {
     lang: 'en',
+    up: 'Helpful answer', down: 'Unhelpful answer', addComment: 'Add a comment',
+    comment: 'Comment', sendComment: 'Send', ratingFailed: 'Could not save your rating.', retryRating: 'Try again',
     open: 'Assistant',
     panel: 'Course assistant panel',
     close: 'Close',

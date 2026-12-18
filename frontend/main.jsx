@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import AssistantChat from '../src/tutor_qhub_assistant/templates/qhub-assistant/frontend/AssistantChat';
-import { sendChat, startNewConversation } from '../src/tutor_qhub_assistant/templates/qhub-assistant/frontend/chat-transport';
+import { saveRating, sendChat, startNewConversation } from '../src/tutor_qhub_assistant/templates/qhub-assistant/frontend/chat-transport';
 import './preview.css';
 
 function Preview() {
@@ -84,7 +84,7 @@ function Preview() {
           </div>
         </aside>
         <section className="preview-chat" aria-label="Podgląd formularza rozmowy">
-          <AssistantChat storageKey="qhub-assistant:v2:preview" locale={locale} courseKey={course.key} courseTitle={course.title} unitKey={unit?.key || null} unitTitle={unit?.title || null} sendMessage={sendMessage} startNewConversation={startNew} />
+          <AssistantChat storageKey="qhub-assistant:v2:preview" locale={locale} courseKey={course.key} courseTitle={course.title} unitKey={unit?.key || null} unitTitle={unit?.title || null} saveRating={body => saveRating("/api/", body, { headers })} sendMessage={sendMessage} startNewConversation={startNew} />
           <p className="preview-footnote">Rozmowa i szkic pytania przetrwają odświeżenie w tej karcie.</p>
         </section>
       </main>

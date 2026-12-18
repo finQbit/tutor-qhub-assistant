@@ -1,3 +1,4 @@
+import AnswerRating from './AnswerRating';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import AssistantAnswer from './AssistantAnswer';
 import { messagesFor } from './chat-messages';
@@ -46,7 +47,7 @@ export default function AssistantChat(props) {
 }
 
 function AssistantChatSession({
-  courseKey, unitKey = null, courseTitle, unitTitle = null, sendMessage, startNewConversation,
+  courseKey, unitKey = null, courseTitle, unitTitle = null, sendMessage, startNewConversation, saveRating,
   storageKey = null, locale, courseUrl = null,
 }) {
   const m = messagesFor(locale);
@@ -73,7 +74,7 @@ function AssistantChatSession({
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [courseKey, thread.turns]);
+  }, [courseKey, lastTurn?.id, lastTurn?.answer, lastTurn?.pending]);
 
   useEffect(() => setResetFailed(false), [courseKey]);
 
@@ -90,7 +91,7 @@ function AssistantChatSession({
           ? { ...item, answer: partial } : item) }));
       } });
       updateThread(key, current => ({ ...current, turns: current.turns.map(item => item.id === turn.id
-        ? { ...item, pending: false, answer: response.answer, sources: response.sources } : item) }));
+        ? { ...item, pending: false, answer: response.answer, sources: response.sources, answerId: response.answerId } : item) }));
     } catch (error) {
       updateThread(key, current => ({ ...current, turns: current.turns.map(item => item.id === turn.id
         ? { ...item, pending: false, error: true, forbidden: error?.status === 403 } : item) }));
@@ -158,6 +159,12 @@ function AssistantChatSession({
                   {!turn.forbidden && <button type="button" onClick={() => void deliver(courseKey, turn)} disabled={pending}>{m.retry}</button>}
                 </div>
               ) : <Sources sources={turn.sources} courseKey={courseKey} courseUrl={courseUrl} m={m} />}
+              {typeof turn.answerId === 'string' && (
+                <AnswerRating answerId={turn.answerId} rating={turn.rating} m={m} saveRating={saveRating}
+                  onSaved={rating => updateThread(courseKey, current => ({
+                    ...current, turns: current.turns.map(item => item.answerId === turn.answerId ? { ...item, rating } : item),
+                  }))} />
+              )}
             </article>
           </div>
         ))}

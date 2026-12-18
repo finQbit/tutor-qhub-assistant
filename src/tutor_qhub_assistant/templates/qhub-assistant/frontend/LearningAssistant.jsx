@@ -6,7 +6,7 @@ import { useIntl } from '@edx/frontend-platform/i18n';
 import AssistantChat from './AssistantChat';
 import { messagesFor } from './chat-messages';
 import { readSession, saveSession } from './chat-session';
-import { sendChat, startNewConversation } from './chat-transport';
+import { saveRating, sendChat, startNewConversation } from './chat-transport';
 import './learning-assistant.css';
 
 // An expired session token gets 401; frontend-platform refreshes the JWT cookie, then the panel retries once.
@@ -70,6 +70,7 @@ function LearningAssistantSession({ assistantUrl, storageKey }) {
           courseTitle={courseId}
           unitTitle={unitId ? m.currentLesson : null}
           courseUrl={courseUrl}
+          saveRating={body => saveRating(assistantUrl, body, { refresh })}
           sendMessage={(request, options) => sendChat(assistantUrl, request, { ...options, refresh })}
           startNewConversation={course => startNewConversation(assistantUrl, course, { refresh })}
         />

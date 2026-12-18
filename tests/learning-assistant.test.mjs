@@ -60,3 +60,41 @@ test('the panel posts to getConfig().QHUB_ASSISTANT_URL read at render', async (
   await globalThis.qhub.chat.sendMessage({ course_id: 'course-v1:A+B+C', unit_id: null, message: 'Hi' }, { fetch });
   assert.equal(url, 'https://assistant.example.org/chat/stream');
 });
+
+const base = '../src/tutor_qhub_assistant/templates/qhub-assistant/frontend/';
+async function ratingView(state, rating) {
+  const { RatingView } = await import(base + 'AnswerRating.jsx');
+  const { messagesFor } = await import(base + 'chat-messages.js');
+  return renderToStaticMarkup(React.createElement(RatingView, { state, rating, m: messagesFor('en') }));
+}
+
+test('given a thumb, when saving, then both buttons wait for confirmation', async () => {
+  const { beginSave } = await import(base + 'answer-rating.js');
+  const state = beginSave({}, 'second', 'down');
+  assert.deepEqual(state.body, { answer_id: 'second', rating: 'down' });
+  const html = await ratingView(state);
+  assert.equal(html.match(/disabled=/g).length, 2);
+  assert.doesNotMatch(html, /aria-pressed="true"|Add a comment|textarea/);
+});
+
+test('given a saved rating, when expanded, then show the exact comment count', async () => {
+  const closed = await ratingView({}, 'down');
+  assert.match(closed, /Add a comment/);
+  assert.doesNotMatch(closed, /textarea/);
+  const html = await ratingView({ comment: '😀'.repeat(500) + ' ' }, 'down');
+  assert.match(html, /textarea/);
+  assert.match(html, /501\/500/);
+  assert.match(html, /disabled=""[^>]*>Send/);
+});
+
+test('given a comment, when saving fails, then keep it and restrict retry', async () => {
+  const { beginSave, failSave } = await import(base + 'answer-rating.js');
+  const state = beginSave({ comment: ' keep ' }, 'second', 'down', true);
+  assert.deepEqual(state.body, { answer_id: 'second', rating: 'down', comment: ' keep ' });
+  for (const status of [503, 403, 404]) {
+    const html = await ratingView(failSave(state, status), 'down');
+    assert.match(html, /role="alert"/);
+    assert.match(html, /> keep <\/textarea>/);
+    assert.equal(html.includes('Try again'), status === 503);
+  }
+});

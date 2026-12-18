@@ -89,3 +89,12 @@ test('strings are Polish when Learning renders in Polish, otherwise English', ()
     if (key !== 'lang' && typeof pl[key] === 'string') assert.notEqual(pl[key], en[key], key);
   }
 });
+
+test('given saved turns, when restored, then only valid confirmed ratings survive', () => {
+  const restore = extra => restoreThreads({ 'course-a': thread([turn(extra)]) });
+  const saved = { answerId: 'second', rating: 'down' };
+  assert.deepEqual(restore(saved)['course-a'].turns, [turn(saved)]);
+  for (const extra of [{ answerId: 1 }, { rating: 'up' }, { ...saved, rating: 'saving' }]) {
+    assert.deepEqual(restore(extra), {});
+  }
+});

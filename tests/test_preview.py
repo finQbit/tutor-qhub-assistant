@@ -1,5 +1,6 @@
 """Given/When/Then coverage for the mock assistant behind the dev previews."""
 
+import json
 import os
 import re
 import unittest
@@ -16,6 +17,35 @@ QUESTION = {"course_id": COURSES[0].key, "unit_id": COURSES[0].units[0].key, "me
 
 @mock.patch("dev.server.time.sleep")
 class PreviewTests(unittest.TestCase):
+    def test_given_answer_when_rated_then_validate_and_overwrite(self, _: object) -> None:
+        settings = PreviewSettings()
+        _, _, stream = preview_response("POST", "/api/chat/stream", QUESTION, settings=settings)
+        done = json.loads(stream.split(b"event: done\ndata: ")[1])
+        body = {"answer_id": done["answer_id"], "rating": "down"}
+
+        def rate(data: object, scenario: str = "answer") -> int:
+            return preview_response(
+                "POST",
+                "/api/chat/rating",
+                data,
+                settings=settings,
+                headers={"X-Qhub-Preview-Scenario": scenario},
+            )[0]
+
+        self.assertEqual(rate(None), 422)
+        self.assertEqual(rate(body), 204)
+        self.assertEqual(rate({**body, "comment": "😀" * 500}), 204)
+        self.assertEqual(rate({**body, "answer_id": "missing"}), 404)
+        self.assertEqual(rate(body, "error"), 503)
+        for change in (
+            {"comment": "x" * 501},
+            {"extra": 1},
+            {"rating": "other"},
+            {"comment": None},
+            {"answer_id": 1},
+        ):
+            self.assertEqual(rate({**body, **change}), 422)
+
     def test_given_other_origin_when_posted_then_refused_without_cors(self, _: object) -> None:
         status, headers, _body = preview_response(
             "POST", "/api/chat/stream", QUESTION, headers={"Origin": "https://example.com"}
