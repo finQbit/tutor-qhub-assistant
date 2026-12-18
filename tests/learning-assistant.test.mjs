@@ -101,7 +101,7 @@ test('given a comment, when saving fails, then keep it and restrict retry', asyn
 });
 
 for (const [locale, prompt, thanks, label] of [
-  ['pl', 'Jakieś uwagi?', 'Dziękujemy!', 'Źródła'],
+  ['pl', 'Chcesz coś dodać?', 'Dziękujemy!', 'Źródła'],
   ['en', 'Any comments?', 'Thank you!', 'Sources'],
 ]) {
   test(`given a rating in ${locale}, when a comment is saved, then thanks replaces the link`, async () => {

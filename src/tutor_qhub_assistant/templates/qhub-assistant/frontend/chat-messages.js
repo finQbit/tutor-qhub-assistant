@@ -2,7 +2,7 @@
 const messages = {
   pl: {
     lang: 'pl',
-    up: 'Pomocna odpowiedź', down: 'Niepomocna odpowiedź', addComment: 'Jakieś uwagi?', thanks: 'Dziękujemy!',
+    up: 'Pomocna odpowiedź', down: 'Niepomocna odpowiedź', addComment: 'Chcesz coś dodać?', thanks: 'Dziękujemy!',
     comment: 'Komentarz', sendComment: 'Wyślij', ratingFailed: 'Nie udało się zapisać oceny.', retryRating: 'Spróbuj ponownie',
     open: 'Asystent',
     panel: 'Panel asystenta kursu',
