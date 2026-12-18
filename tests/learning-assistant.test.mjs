@@ -22,6 +22,7 @@ registerHooks({
   resolve(specifier, context, nextResolve) {
     if (stubs[specifier]) return stub(stubs[specifier]);
     if (specifier.endsWith('.css')) return stub('');
+    if (['./AnswerRating', './AssistantAnswer'].includes(specifier)) return nextResolve(specifier + '.jsx', context);
     const relative = specifier.startsWith('./') && context.parentURL?.endsWith('.jsx');
     return nextResolve(relative && !/\.\w+$/.test(specifier) ? `${specifier}.js` : specifier, context);
   },
@@ -62,10 +63,10 @@ test('the panel posts to getConfig().QHUB_ASSISTANT_URL read at render', async (
 });
 
 const base = '../src/tutor_qhub_assistant/templates/qhub-assistant/frontend/';
-async function ratingView(state, rating) {
+async function ratingView(state, rating, locale = 'en', commented) {
   const { RatingView } = await import(base + 'AnswerRating.jsx');
   const { messagesFor } = await import(base + 'chat-messages.js');
-  return renderToStaticMarkup(React.createElement(RatingView, { state, rating, m: messagesFor('en') }));
+  return renderToStaticMarkup(React.createElement(RatingView, { state, rating, commented, m: messagesFor(locale) }));
 }
 
 test('given a thumb, when saving, then both buttons wait for confirmation', async () => {
@@ -74,12 +75,12 @@ test('given a thumb, when saving, then both buttons wait for confirmation', asyn
   assert.deepEqual(state.body, { answer_id: 'second', rating: 'down' });
   const html = await ratingView(state);
   assert.equal(html.match(/disabled=/g).length, 2);
-  assert.doesNotMatch(html, /aria-pressed="true"|Add a comment|textarea/);
+  assert.doesNotMatch(html, /aria-pressed="true"|Any comments\?|textarea/);
 });
 
 test('given a saved rating, when expanded, then show the exact comment count', async () => {
   const closed = await ratingView({}, 'down');
-  assert.match(closed, /Add a comment/);
+  assert.match(closed, /Any comments\?/);
   assert.doesNotMatch(closed, /textarea/);
   const html = await ratingView({ comment: '😀'.repeat(500) + ' ' }, 'down');
   assert.match(html, /textarea/);
@@ -98,3 +99,24 @@ test('given a comment, when saving fails, then keep it and restrict retry', asyn
     assert.equal(html.includes('Try again'), status === 503);
   }
 });
+
+for (const [locale, prompt, thanks, label] of [
+  ['pl', 'Jakieś uwagi?', 'Dziękujemy!', 'Źródła'],
+  ['en', 'Any comments?', 'Thank you!', 'Sources'],
+]) {
+  test(`given a rating in ${locale}, when a comment is saved, then thanks replaces the link`, async () => {
+    assert.ok((await ratingView({}, 'up', locale)).includes(`>${prompt}</button>`));
+    const html = await ratingView({}, 'up', locale, true);
+    assert.ok(html.includes(thanks));
+    assert.ok(!html.includes(prompt));
+  });
+
+  test(`given sources in ${locale}, when rendered, then the list starts collapsed`, async () => {
+    const { Sources } = await import(base + 'AssistantChat.jsx');
+    const { messagesFor } = await import(base + 'chat-messages.js');
+    const html = renderToStaticMarkup(React.createElement(Sources, {
+      sources: [{ title: 'Unit' }], m: messagesFor(locale),
+    }));
+    assert.match(html, new RegExp(`^<details class="qhub-chat__sources"><summary[^>]*>${label}</summary><ul>.*Unit.*</ul></details>$`));
+  });
+}

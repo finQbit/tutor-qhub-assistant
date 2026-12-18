@@ -28,6 +28,7 @@ function isSavedTurn(turn, courseKey) {
     || !(request.unit_id === null || typeof request.unit_id === 'string')) return false;
   if ('answerId' in turn && typeof turn.answerId !== 'string') return false;
   if ('rating' in turn && (!('answerId' in turn) || !['up', 'down'].includes(turn.rating))) return false;
+  if ('commented' in turn && (!turn.rating || typeof turn.commented !== 'boolean')) return false;
   if (turn.pending || turn.error) return true;
   return typeof turn.answer === 'string' && Array.isArray(turn.sources) && turn.sources.every(isRecord);
 }

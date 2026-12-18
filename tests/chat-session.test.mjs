@@ -94,6 +94,10 @@ test('given saved turns, when restored, then only valid confirmed ratings surviv
   const restore = extra => restoreThreads({ 'course-a': thread([turn(extra)]) });
   const saved = { answerId: 'second', rating: 'down' };
   assert.deepEqual(restore(saved)['course-a'].turns, [turn(saved)]);
+  const commented = { ...saved, commented: true };
+  assert.deepEqual(restore(commented)['course-a'].turns, [turn(commented)]);
+  assert.deepEqual(restore({ ...saved, commented: 'yes' }), {});
+  assert.deepEqual(restore({ answerId: 'second', commented: true }), {});
   for (const extra of [{ answerId: 1 }, { rating: 'up' }, { ...saved, rating: 'saving' }]) {
     assert.deepEqual(restore(extra), {});
   }

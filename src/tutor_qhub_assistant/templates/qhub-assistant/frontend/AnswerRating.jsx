@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { beginSave, failSave } from './answer-rating';
 import { MAX_MESSAGE_LENGTH } from './chat-session';
 
-export default function AnswerRating({ answerId, rating, saveRating, onSaved, m }) {
+export default function AnswerRating({ answerId, rating, commented, saveRating, onSaved, m }) {
   const [state, setState] = useState({});
 
   async function submit(value, withComment) {
@@ -14,15 +14,15 @@ export default function AnswerRating({ answerId, rating, saveRating, onSaved, m 
       setState(failSave(next, error?.status));
       return;
     }
-    onSaved(value);
+    onSaved(value, 'comment' in next.body);
     setState({});
   }
 
-  return <RatingView state={state} rating={rating} m={m} submit={submit}
+  return <RatingView state={state} rating={rating} commented={commented} m={m} submit={submit}
     edit={comment => setState({ comment })} />;
 }
 
-export function RatingView({ state, rating, m, submit, edit }) {
+export function RatingView({ state, rating, commented, m, submit, edit }) {
   const length = [...(state.comment ?? '')].length;
   const over = length > MAX_MESSAGE_LENGTH;
   const disabled = state.saving || (state.error && !state.retry);
@@ -34,7 +34,8 @@ export function RatingView({ state, rating, m, submit, edit }) {
           {value === 'up' ? '👍' : '👎'}
         </button>
       ))}
-      {rating && (state.comment === undefined ? (
+      {commented && m.thanks}
+      {rating && !commented && (state.comment === undefined ? (
         <button type="button" disabled={disabled} onClick={() => edit('')}>{m.addComment}</button>
       ) : (
         <div>

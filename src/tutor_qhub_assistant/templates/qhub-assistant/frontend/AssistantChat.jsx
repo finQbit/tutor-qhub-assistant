@@ -9,7 +9,7 @@ import './assistant.css';
 const emptyThread = () => ({ turns: [], draft: '' });
 const text = value => (typeof value === 'string' && value ? value : null);
 
-function Sources({ sources, courseKey, courseUrl, m }) {
+export function Sources({ sources, courseKey, courseUrl, m }) {
   if (!sources?.length) return null;
   const key = source => `${source.course_id}|${source.unit_id}|${source.url}`;
   const unique = sources.filter((source, index) => sources.findIndex(item => key(item) === key(source)) === index);
@@ -24,8 +24,8 @@ function Sources({ sources, courseKey, courseUrl, m }) {
     );
   });
   return (
-    <div className="qhub-chat__sources">
-      <p className="qhub-chat__sources-label">{m.sources}</p>
+    <details className="qhub-chat__sources">
+      <summary className="qhub-chat__sources-label">{m.sources}</summary>
       <ul>{items.slice(0, 3)}</ul>
       {items.length > 3 && (
         <details className="qhub-chat__sources-more">
@@ -36,7 +36,7 @@ function Sources({ sources, courseKey, courseUrl, m }) {
           <ul>{items.slice(3)}</ul>
         </details>
       )}
-    </div>
+    </details>
   );
 }
 
@@ -160,9 +160,9 @@ function AssistantChatSession({
                 </div>
               ) : <Sources sources={turn.sources} courseKey={courseKey} courseUrl={courseUrl} m={m} />}
               {typeof turn.answerId === 'string' && (
-                <AnswerRating answerId={turn.answerId} rating={turn.rating} m={m} saveRating={saveRating}
-                  onSaved={rating => updateThread(courseKey, current => ({
-                    ...current, turns: current.turns.map(item => item.answerId === turn.answerId ? { ...item, rating } : item),
+                <AnswerRating answerId={turn.answerId} rating={turn.rating} commented={turn.commented} m={m} saveRating={saveRating}
+                  onSaved={(rating, commented) => updateThread(courseKey, current => ({
+                    ...current, turns: current.turns.map(item => item.answerId === turn.answerId ? { ...item, rating, commented } : item),
                   }))} />
               )}
             </article>
