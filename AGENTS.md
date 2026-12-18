@@ -2,8 +2,10 @@
 
 [Accepted ADRs](https://github.com/finQbit/quantum-hub-design/blob/main/decisions/README.md)
 on `main` of quantum-hub-design are the source of platform decisions.
-Follow [WORKFLOW.md](https://github.com/finQbit/quantum-hub-design/blob/main/WORKFLOW.md)
-for the work process.
+For Quantum Hub work, use the installed `qhub-workflow` plugin. Never use `scrum-workflow` for Quantum Hub.
+Follow the stricter rule if local and shared instructions differ.
+If the plugin is unavailable, state that limitation and continue as far as the available instructions allow.
+Before implementation, check relevant requirements, accepted ADRs and repository boundaries in `quantum-hub-design`.
 
 - Use `agent/QH-<number>-<topic>` branches. Only a human merges to `main`.
 - This repository is public. Keep internal addresses, secrets and private
